@@ -1,0 +1,45 @@
+name: Patatas Java build (no publish)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      recipe_ref:
+        description: "AngelAura recipe commit (pinned proven JRE25)"
+        required: true
+        default: "f20acbd396601f88510ed98b7ac165c4e8c50730"
+jobs:
+  build-jre25-aarch64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout pinned proven recipe
+        uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/angelauramc-openjdk-build
+          ref: ${{ inputs.recipe_ref || 'f20acbd396601f88510ed98b7ac165c4e8c50730' }}
+          path: reference-build
+      - name: Print pinned NDK + boot JDK from recipe
+        working-directory: reference-build
+        run: |
+          git rev-parse HEAD
+          grep -RInE 'android-ndk|dl.google.com|jdk-24' ci_build_global.sh get_boot_jdk.sh || true
+          df -h . && free -h && nproc
+      - name: Build OpenJDK 25 aarch64 Android (unmodified)
+        working-directory: reference-build
+        run: bash ci_build_arch_aarch64.sh
+      - name: Verify artifact is Android ARM64 JRE
+        working-directory: reference-build
+        run: |
+          ls -lh jre25-*.tar.xz
+          tar -tJf jre25-*.tar.xz | head -50
+          mkdir -p /tmp/jre-check && tar -xJf jre25-*.tar.xz -C /tmp/jre-check
+          find /tmp/jre-check -name java -type f | head
+          file $(find /tmp/jre-check -name java -type f | head -1) || true
+          sha256sum jre25-*.tar.xz | tee jre25-aarch64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patatas-java-jre25-aarch64-unmodified
+          path: |
+            reference-build/jre25-*.tar.xz
+            reference-build/jre25-aarch64.sha256
