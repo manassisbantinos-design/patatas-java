@@ -2,14 +2,33 @@
 
 - [x] Plan/feasibility (README.md, 2026-12-24)
 - [x] Scaffold repo: config pin, scripts, patches list, docs
-- [x] Pin upstream branch/commit for Java 21/25
-- [ ] Pin exact NDK + boot JDK from upstream branch CI
-- [ ] Reproduce unmodified build (CI or normal x86_64 machine)
-- [ ] Phone test unmodified runtime in PatatasMC (Leaf Done/TPS/RSS)
-- [ ] Strip server-only runtime, measure size/start
-- [ ] Phone patches (version/vendor, tmpdir, SystemReport, locale/DNS)
-- [ ] ARMv8 tuning + CDS benchmark, keep only wins
+- [x] Pin upstream branch/commit: fcl/BUILD_JRE_25 @ f20acbd3
+      (config/versions.env; eva branch kept for reference only)
+- [x] CI workflow draft: dispatch-only, artifact only, no publish
+      (.github/workflows/build.yml — needs repo + approval to run)
+- [x] strip-runtime.sh real strip list/logic, dry-run default,
+      aggressive profile, safety gates (2026-12-25; fake-tree
+      tested, NOT yet run on a real built image)
+- [x] benchmark-jre.sh boot/RSS/TPS + CSV, dry-run plan
+      (2026-12-25; fake-java tested, phone harness = TODO)
+- [x] ARM flags doc: validated flags only, no UseNeon, per-flag
+      on-device validation procedure (docs/ARM-FLAGS.md)
+- [x] Concrete patch queue 0001–0009 with target tree, acceptance
+      test, risk (patches/README.md; no patch files yet)
+- [ ] Manassis approves GitHub repo creation + push (blocker)
+- [ ] Manual CI dispatch: reproduce unmodified JRE25 aarch64 build
+- [ ] Record exact NDK rNN + boot JDK from CI output into
+      config/versions.env
+- [ ] Phone test unmodified runtime in PatatasMC (Leaf Done/TPS/RSS
+      vs docs/BENCHMARK.md baseline: Done 81.9s, TPS 20.0, 335MB)
+- [ ] Strip server-only runtime on the real image, measure
+      size/start/RSS before/after (default profile, then aggressive)
+- [ ] Phone patches in queue order (0001 version/vendor, 0008
+      libc++ packaging, 0002 tmpdir, 0004 locale/DNS/tz)
+- [ ] jlink module list (0006), ARMv8 baseline (0005), G1 defaults
+      (0009), CDS archive (0007) — benchmark-gated, keep only wins
 - [ ] Release tarballs + sha256, app download switch (needs approval)
 - [ ] Quarterly security rebuilds
 
 Estimate: prototype 2-5 days sessions, usable v0.1 1-2 weeks.
+Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.

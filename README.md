@@ -26,8 +26,9 @@ port and improving it: realistic.
    in runtime image (jlink-style), headless only. Smaller download/RAM.
 3. Phone patches: java.io.tmpdir default, SystemReport/getFileStore guard,
    locale `en_` floodgate warning, DNS/resolv.conf, timezone, file locks.
-4. ARMv8 tuning baked in: `-march=armv8-a+crc+crypto` baseline (safe for
-   Honor 8X/Kirin 710 class), optional armv8.2 build later; C2 flags,
+4. ARMv8 tuning baked in: `-march=armv8-a+crc` baseline, `+crypto`
+   only after CPU features are confirmed on the lowest target phone
+   (docs/ARM-FLAGS.md), optional armv8.2 build later; C2 flags,
    G1GC defaults sized for 1-4GB heap, string dedup, compact headers if
    available in that JDK, CDS/AppCDS archive for Leaf classes = faster start.
 5. Version string clean GA-like (`25.0.x` not `-internal`) so Paper/Leaf
@@ -83,3 +84,30 @@ warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
 - Next approval needed: Manassis approves GitHub repo creation + push,
   then manual workflow run. Nothing pushed/published yet. After green:
   record NDK rNN, phone swap test Leaf Done/TPS, strip/ARM-flag v0.1.
+
+## Batch update 2026-12-25 (local advance, still no build/publish)
+- `scripts/strip-runtime.sh` is now real: dry-run by default
+  (`--apply` deletes), server-only strip list with sizes/total,
+  `--aggressive` desktop/sound/debug profile (breaks AWT/ImageIO
+  plugins — phone-test first), `--keep-keytool`/`--no-jfr`,
+  optional NDK `llvm-strip --strip-debug`, safety refusals and
+  post-strip checks. Honest limit: file removal only; module
+  removal is build-time jlink (patch 0006). Tested on a fake JRE
+  tree only — not yet on a real built image.
+- `scripts/benchmark-jre.sh` added: boot-to-Done, server Done
+  seconds, peak/idle RSS from /proc, raw TPS console reply
+  (`unparsed` rather than invented), CSV output, `--dry-run` plan.
+  Phone/adb harness is an explicit TODO placeholder; phone numbers
+  still come from the PatatasMC app log (docs/BENCHMARK.md).
+  Tested with a fake java only.
+- `docs/ARM-FLAGS.md`: validated flags only, with the on-device
+  PrintFlagsFinal/start/cpuinfo check per flag. `-XX:+UseNeon`
+  does not exist and is called out; `-march=armv8-a+crc` baseline,
+  `+crypto` gated on confirmed CPU features.
+- `patches/README.md`: concrete queue 0001–0009 with target tree
+  (recipe vs OpenJDK source vs Leaf fork vs packaging), acceptance
+  test and risk per patch. No patch files yet.
+- Unchanged blockers/next step: Manassis approves GitHub repo
+  creation + push, then manual dispatch of the existing workflow
+  (not edited in this batch), record NDK rNN from its output,
+  phone swap test. Nothing published, app unchanged.

@@ -67,3 +67,31 @@ Expect hours + GBs, apt build deps installed by the recipe.
   strip/patches/CDS. Estimates: CI reproduce 1 session once repo
   exists; usable Patatas Java v0.1 1–2 weeks sessions; gain mainly
   size/start/RAM, TPS +0–15% estimate.
+
+## Batch update 2026-12-25 — local tooling ready, CI is next
+
+Done locally (no workflow edit, nothing published):
+- `scripts/strip-runtime.sh`: dry-run default, `--apply`,
+  `--aggressive`, `--keep-keytool`, `--no-jfr`, `--strip-elf`
+  (NDK llvm-strip, --strip-debug). Fake-tree tested only.
+- `scripts/benchmark-jre.sh`: boot/RSS/TPS + CSV, `--dry-run`.
+  Fake-java tested only; phone harness still TODO.
+- `docs/ARM-FLAGS.md` + concrete patch queue in `patches/README.md`.
+
+Next CI steps, in order (each needs the previous green):
+1. Manassis approves creating a GitHub repo and pushing this
+   scaffold (workflow included as-is; it is dispatch-only and
+   uploads an artifact, it does not publish a release).
+2. Manually dispatch `build.yml` with the default pinned
+   `recipe_ref` (f20acbd396601f88510ed98b7ac165c4e8c50730).
+3. From the "Print pinned NDK + boot JDK" step output, record the
+   exact NDK rNN in `config/versions.env` (replace
+   `self-downloaded-by-pinned-recipe-print-in-ci`).
+4. Download the artifact, verify tarball + sha256, run
+   `scripts/verify.sh` and `scripts/strip-runtime.sh` (dry-run)
+   on the extracted image; record sizes.
+5. Swap the unmodified runtime into a test PatatasMC build;
+   phone test Leaf Done/TPS/RSS vs docs/BENCHMARK.md baseline.
+6. Only then: strip `--apply` profile A/B, patches 0001/0008,
+   ARM-flag validation on device (docs/ARM-FLAGS.md procedure),
+   benchmark-jre.sh runs for every kept change.
