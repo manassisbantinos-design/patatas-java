@@ -37,7 +37,7 @@ each route really costs so we build the right one first.
 2. Cherry-pick Corretto/OpenJDK-upstream ARM patches only with
    A/B wins; never claim Corretto/Graal branding or TCK.
 3. Graal JIT: experiment branch exp/graal-jvmci only, JVMCI +
-   RAM gate (docs/PATCH-CHERRYPICK-QUEUE.md); not mainline.
+   RAM gate (docs/GRAAL-JVMCI-EXPERIMENT.md); not mainline.
    Native Image: not for dynamic plugins. Documented, not faked.
 4. Base fork = FCL/Zalith Android-OpenJDK-Build recipe;
    Corretto/Dragonwell/Kona/BiSheng = cherry-pick queue C1-C5
