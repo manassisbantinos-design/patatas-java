@@ -115,3 +115,7 @@ One candidate per CI build, same A/B protocol above. Expected
 honest outcome: most Corretto/Dragonwell deltas are already in
 jdk25u or server-shaped; a kept patch is a bonus, not the plan.
 Plan remains baseline green → 0001-0009 → then C1/C2 candidates.
+
+Scoring script: `scripts/corretto-score.sh [--base <jdk25u>] <patch>`
+implements the rubric above (keep >=6/10), `--self-test` included.
+Heuristic path/keyword scans; A/B gate unchanged.

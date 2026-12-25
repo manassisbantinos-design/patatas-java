@@ -86,3 +86,11 @@ G1 tuning (docs/GC-TUNING.md) + cherry-pick queue C1–C5.
 Result recorded here with the measured numbers; branch deleted
 or left clearly marked dead. No silent retry without new
 evidence (e.g. upstream Android Graal build, 8 GB+ target).
+
+## Gate script
+`scripts/graal-gate.sh` (terminal): `--check-jvmci --java <java>`
+probes JVMCI flags; full gate mode takes 3-run median inputs and
+exits 0 PASS / 1 FAIL / 2 INCOMPLETE. `--self-test` verified
+2026-12-25 (pass sample + RAM-fail sample). Local Temurin 25
+x86_64: EnableJVMCI/UseJVMCICompiler flags exist and start —
+proves nothing about Android bionic or Graal compiler jars.
