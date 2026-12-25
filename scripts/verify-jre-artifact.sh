@@ -10,11 +10,14 @@
 # If the tarball wraps everything in one top folder, that folder is
 # auto-detected (reported as INFO) when <dir>/bin/java is absent.
 #
-# Hard FAIL (exit nonzero): missing/non-executable bin/java, bin/java or
-# lib/server/libjvm.so not an AArch64 ELF, a glibc interpreter
-# (ld-linux*) or glibc DT_NEEDED (libc.so.6) on bin/java/libjvm.so,
-# missing/empty lib/server/libjvm.so, or ELF arch unverifiable
-# (neither readelf nor file available / unparseable).
+# Hard FAIL (exit nonzero): missing/non-executable bin/java; bin/java,
+# lib/server/libjvm.so, lib/libjava.so, lib/libjli.so (or lib/jli/) or
+# any other shipped .so not an AArch64 ELF; a glibc interpreter
+# (ld-linux*) or glibc DT_NEEDED (libc.so.6) on any of those; missing/
+# empty required libs; release JAVA_VERSION not 25* or OS_ARCH not
+# aarch64/arm64 when present; ELF arch unverifiable (neither readelf
+# nor file available / unparseable). One wrong-arch .so only crashes
+# when that library loads on the phone, so the whole tree is scanned.
 # WARN only: no PT_INTERP, unexpected non-bionic interpreter,
 # missing lib/modules, missing lib/libc++_shared.so (the PatatasMC app
 # bundles it in jniLibs; see verify.sh), unknown module count.
@@ -179,9 +182,65 @@ if [ -s "$JRE/lib/libc++_shared.so" ]; then
 else
   warn "no lib/libc++_shared.so (app must bundle it in jniLibs; see verify.sh)"
 fi
-[ -s "$JRE/lib/libjava.so" ] \
-  && pass "lib/libjava.so present" \
-  || warn "lib/libjava.so missing or empty"
+if [ -s "$JRE/lib/libjava.so" ]; then
+  pass "lib/libjava.so present"
+  check_aarch64 "$JRE/lib/libjava.so" "lib/libjava.so" || true
+  check_no_glibc_needed "$JRE/lib/libjava.so" "lib/libjava.so"
+else
+  fail "lib/libjava.so missing or empty (app cache check requires it)"
+fi
+LIBJLI=""
+for cand in lib/libjli.so lib/jli/libjli.so lib/aarch64/jli/libjli.so; do
+  [ -s "$JRE/$cand" ] && { LIBJLI="$cand"; break; }
+done
+if [ -n "$LIBJLI" ]; then
+  pass "$LIBJLI present"
+  check_aarch64 "$JRE/$LIBJLI" "$LIBJLI" || true
+  check_no_glibc_needed "$JRE/$LIBJLI" "$LIBJLI"
+else
+  fail "libjli.so missing (lib/, lib/jli/, lib/aarch64/jli/; JNI launcher needs it)"
+fi
+
+# --- Whole-tree native scan -----------------------------------------------------
+# Required libs above get named PASS lines; every other .so is checked
+# quietly and only failures are printed, with a summary count.
+scan_total=0 scan_bad=0
+while IFS= read -r -d '' so; do
+  rel="${so#"$JRE"/}"
+  case "$rel" in
+    lib/server/libjvm.so|lib/libjava.so|"$LIBJLI") continue ;;
+  esac
+  scan_total=$((scan_total + 1))
+  machine=""
+  if [ "$have_readelf" -eq 1 ]; then
+    machine="$(readelf -h "$so" 2>/dev/null \
+      | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p' | head -1)"
+    if [ "$machine" != "AArch64" ]; then
+      fail "$rel ELF machine is '${machine:-unparseable}', expected AArch64"
+      scan_bad=$((scan_bad + 1)); continue
+    fi
+    bad_needed="$(needed_libs "$so" \
+      | grep -E '^(libc\.so\.6|libstdc\+\+\.so\.6|libm\.so\.6|libpthread\.so\.0|libdl\.so\.2|ld-linux.*)$' \
+      || true)"
+    if [ -n "$bad_needed" ]; then
+      fail "$rel links glibc libraries: $(printf '%s' "$bad_needed" | tr '\n' ' ')"
+      scan_bad=$((scan_bad + 1))
+    fi
+  elif [ "$have_file" -eq 1 ]; then
+    case "$(file -b "$so" 2>/dev/null || true)" in
+      *ELF*"ARM aarch64"*) ;;
+      *) fail "$rel is not an AArch64 ELF"; scan_bad=$((scan_bad + 1)) ;;
+    esac
+  else
+    fail "$rel ELF arch unverifiable: neither readelf nor file installed"
+    scan_bad=$((scan_bad + 1))
+  fi
+done < <(find "$JRE" \( -type f -o -type l \) -name '*.so' -print0 2>/dev/null)
+if [ "$scan_bad" -eq 0 ]; then
+  pass "native scan: $scan_total additional .so files all AArch64, no glibc DT_NEEDED"
+else
+  info "native scan: $scan_bad of $scan_total additional .so files failed (see FAIL lines)"
+fi
 
 # --- release file identity ------------------------------------------------------
 if [ -f "$JRE/release" ]; then
@@ -189,6 +248,18 @@ if [ -f "$JRE/release" ]; then
     val="$(sed -n "s/^$key=\"\\(.*\\)\"$/\\1/p" "$JRE/release" | head -1)"
     [ -n "$val" ] && info "release $key=$val"
   done
+  rel_ver="$(sed -n 's/^JAVA_VERSION="\(.*\)"$/\1/p' "$JRE/release" | head -1)"
+  case "$rel_ver" in
+    25|25.*) pass "release JAVA_VERSION is 25 line ($rel_ver)" ;;
+    "") warn "release JAVA_VERSION absent" ;;
+    *) fail "release JAVA_VERSION '$rel_ver' is not the 25 line Leaf 26.1.2 needs" ;;
+  esac
+  rel_arch="$(sed -n 's/^OS_ARCH="\(.*\)"$/\1/p' "$JRE/release" | head -1)"
+  case "$rel_arch" in
+    aarch64|arm64) pass "release OS_ARCH is $rel_arch" ;;
+    "") warn "release OS_ARCH absent" ;;
+    *) fail "release OS_ARCH '$rel_arch' is not aarch64/arm64" ;;
+  esac
 else
   warn "no release file (version/vendor unverifiable from artifact)"
 fi
