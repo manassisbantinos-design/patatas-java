@@ -1,0 +1,7 @@
+upstream-build/
+build/
+out/
+*.tar.xz
+*.tar.gz
+android-ndk*/
+jdk*/

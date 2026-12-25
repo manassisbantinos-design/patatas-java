@@ -1,0 +1,85 @@
+# Patatas Java — own native Android ARM64 Java runtime (plan)
+
+Date: 2026-12-24. Status: prototype scaffold started (config pin,
+scripts/, patches list, docs/, CI draft). No build yet, nothing published.
+Does not change PatatasMC app. See docs/BUILDING.md + docs/ROADMAP.md.
+
+## Goal
+A simple, better, new Patatas-branded Java runtime for Android ARM64 (bionic),
+optimised for Minecraft servers (Leaf/Paper) on phones: small, fast start,
+low RAM, ARMv8-A instructions, no glibc/proot/Termux emulation.
+
+## Honest feasibility
+
+| Base | Android build exists? | Verdict |
+|---|---|---|
+| Amazon Corretto 21/25 ARM64 | No. Linux glibc 2.17+ / Alpine musl only | Source is OpenJDK + Amazon patches (GPL-2.0+CE). Porting = apply Android/bionic patches to Corretto tree. Doable, hard. |
+| GraalVM ARM64 | No Android JVM. Native Image targets Linux/macOS/Windows ARM64 glibc | Native Image cannot run Leaf: dynamic plugin jars, reflection, classloaders. Graal compiler as JIT inside HotSpot (JVMCI) is possible in theory, huge work, unclear gain on phone. Not first step. |
+| OpenJDK mobile / PojavLauncher-Amethyst Android OpenJDK | Yes, working today in PatatasMC (Java 21/25 ARM64 bionic HotSpot C2) | Correct base. "Own Patatas Java" = fork this lineage, own patches/branding/builds, not write a JVM from zero. |
+
+Writing a new JVM from scratch: years, not realistic. Forking OpenJDK Android
+port and improving it: realistic.
+
+## What "ours, better, simple, new" can really mean
+1. Own reproducible build pipeline (CI) for Java 21 + 25, ARM64 only.
+2. Strip for server use: no AWT/Swing/desktop, no javac/javadoc/debug tools
+   in runtime image (jlink-style), headless only. Smaller download/RAM.
+3. Phone patches: java.io.tmpdir default, SystemReport/getFileStore guard,
+   locale `en_` floodgate warning, DNS/resolv.conf, timezone, file locks.
+4. ARMv8 tuning baked in: `-march=armv8-a+crc+crypto` baseline (safe for
+   Honor 8X/Kirin 710 class), optional armv8.2 build later; C2 flags,
+   G1GC defaults sized for 1-4GB heap, string dedup, compact headers if
+   available in that JDK, CDS/AppCDS archive for Leaf classes = faster start.
+5. Version string clean GA-like (`25.0.x` not `-internal`) so Paper/Leaf
+   does not reject it; keep honest vendor `PatatasMC`.
+6. Bundle libc++_shared correctly (bug found 2026-12-24), test on Android 10+.
+
+Expected gain vs current Android OpenJDK: mainly size/start/RAM and fewer
+warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
+
+## Source / toolchain
+- Source: OpenJDK 21/25 + Android mobile patches (PojavLauncherTeam
+  android-openjdk-build-multiarch / AngelAuraMC Amethyst lineage), then
+  cherry-pick Corretto patches that are platform-neutral (Graviton/ARM
+  perf, security backports) where licence-compatible GPL-2.0+CE.
+- Host: Linux x86_64, boot JDK 21/25, Android NDK (pinned version the
+  mobile port expects — wrong NDK = compile errors), clang cross
+  aarch64-linux-android, freetype/cups stubs headless.
+- Build: OpenJDK `configure --openjdk-target=aarch64-linux-android
+  --with-jvm-variants=server --enable-headless-only` + make images,
+  then strip/jlink runtime, tar.xz + sha256, GitHub Actions release.
+- Test: PatatasMC app as harness, Leaf 1.21.11 + 26.1.2, Done/TPS/MSPT,
+  Geyser, plugins, 1h thermal, RAM RSS, start time vs current runtime.
+
+## Time estimate (one agent + Manassis phone tests)
+- Prototype build reproducing current runtime from source: 2-5 days of
+  sessions (NDK/patch version matching is the swamp).
+- Stripped server-only image + phone patches + clean version: +2-4 days.
+- CDS archive + ARM tuning + benchmark vs current: +2-3 days.
+- CI releases, signing, update channel in app: +1-2 days.
+- Total usable Patatas Java v0.1: about 1-2 weeks of focused sessions.
+  Polished/maintained (security updates each quarter): ongoing.
+- Graal JIT or Corretto-tree port instead of OpenJDK-mobile base:
+  add weeks, no clear gain. Not recommended.
+
+## First prototype steps
+1. Pin exact current runtime source/commit used by app; reproduce build in CI.
+2. Build unmodified, swap URL in test build, confirm Leaf Done on phone.
+3. Strip modules, measure size/start/RSS before/after.
+4. Phone patches (tmpdir, SystemReport, version string, libc++ bundle).
+5. CDS + flags benchmark, keep only wins.
+6. Release Patatas Java 21/25 tarballs + sha256; app downloads ours.
+
+## Risks
+- NDK/OpenJDK patch drift each Java update; quarterly security rebuilds.
+- Play Store targetSdk/W^X: runtime must load via jniLibs/launcher route
+  already used by app, not exec downloaded bin/java.
+- Trademark: call it Patatas Java, not Corretto/Graal/Java SE certified.
+  No TCK claim.
+
+## Batch update 2026-12-25 (boost priority)
+- CI workflow completed dispatch-only: pinned recipe input, NDK/boot-JDK
+  print, Android ARM64 build, tar/file verify, sha256, artifact only.
+- Next approval needed: Manassis approves GitHub repo creation + push,
+  then manual workflow run. Nothing pushed/published yet. After green:
+  record NDK rNN, phone swap test Leaf Done/TPS, strip/ARM-flag v0.1.
