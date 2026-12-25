@@ -77,3 +77,28 @@ OK, strip-aggressive 235 MB smoke FAILED on BufferedImage
 (no awt, exactly the documented breakage). Smoke timings were
 noise-dominated on the loaded VM — no gain claimed. Phone/Kirin
 710 A/B with --jar still decides every default.
+
+## Tick-shaped GC A/B: scripts/gc-ab.sh (2026-12-25)
+
+`scripts/gc-ab.sh --java <java> [--presets
+baseline,serial,parallel,g1-50,g1-100,g1-200,g1-compact,zgc]
+[--runs 3] [--seconds 8] [--xmx 256M|dynamic]` — the smoke in
+ab-strip-gc.sh cannot rank collectors, so this runs a Leaf-tick-
+shaped workload (held live set ~35% heap + per-tick entity/string/
+section churn, 1s warmup unmeasured) and reports ticks/sec, tick
+p50/p95/p99/max, GC pause count/total/max from
+`-Xlog:gc,gc+stats`, peak RSS, CSV + median verdict (>=5% win).
+Runs are interleaved (order rotates per round) against drift.
+ZGC pauses are sub-ms and absent from plain `gc` log lines; they
+are parsed from the gc+stats table (max = largest avg/max value,
+total = avg-column sum, approx — compare total only within one
+collector family). Needs javac next to java (stripped JRE: compile
+TickSim on a full JDK first). If loadavg > cores it prints
+UNRELIABLE and verdicts must be ignored.
+
+Local smoke 2026-12-25 (Temurin 25.0.5.1 x86_64, VM load 5–11 on
+4 cores = UNRELIABLE, correctness only, NO ranking claim):
+baseline (ergonomic G1) vs g1-100 vs g1-compact vs zgc, 192M heap,
+all rc=0, ZGC pause max parsed 0.104ms vs G1 tens of ms under
+load, RSS ~230–244MB all presets. Real ranking needs a quiet
+machine, then Kirin 710 phone A/B before any default change.

@@ -14,6 +14,9 @@
 - [x] ab-strip-gc.sh strip variants x GC presets A/B, median
       verdict, dynamic heap, smoke+optional server (2026-12-25;
       desktop-tested, phone A/B pending)
+- [x] gc-ab.sh tick-shaped GC A/B (serial/parallel/G1 pause
+      variants/compact/ZGC, interleaved, load gate, ZGC pause
+      parsing; desktop smoke only, phone A/B pending)
 - [x] ARM flags doc: validated flags only, no UseNeon, per-flag
       on-device validation procedure (docs/ARM-FLAGS.md)
 - [x] Concrete patch queue 0001–0009 with target tree, acceptance
