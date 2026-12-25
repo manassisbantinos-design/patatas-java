@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
+      - name: Checkout patatas-java (own repo, for scripts/)
+        uses: actions/checkout@v4
       - name: Checkout pinned proven recipe
         uses: actions/checkout@v4
         with:
@@ -52,15 +54,8 @@ jobs:
           set -o pipefail
           unset ANDROID_NDK_ROOT ANDROID_HOME
           bash -x ci_build_arch_aarch64.sh 2>&1 | tee ../java-build.log
-      - name: Verify artifact is Android ARM64 JRE
-        working-directory: reference-build
-        run: |
-          ls -lh jre25-*.tar.xz
-          tar -tJf jre25-*.tar.xz | head -50
-          mkdir -p /tmp/jre-check && tar -xJf jre25-*.tar.xz -C /tmp/jre-check
-          find /tmp/jre-check -name java -type f | head
-          file $(find /tmp/jre-check -name java -type f | head -1) || true
-          sha256sum jre25-*.tar.xz | tee jre25-aarch64.sha256
+      - name: Verify artifact is Android ARM64 JRE (gate)
+        run: bash scripts/verify-jre-artifact.sh
       - uses: actions/upload-artifact@v4
         with:
           name: patatas-java-jre25-aarch64-unmodified
