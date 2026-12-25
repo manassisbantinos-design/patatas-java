@@ -47,7 +47,7 @@ jobs:
           ANDROID_HOME: ""
           DEBIAN_FRONTEND: noninteractive
           EXTRA_ARGS: "--without-bzip2 --with-brotli=no"
-          AUTOCONF_EXTRA_ARGS: "--disable-jsound"
+          AUTOCONF_EXTRA_ARGS: "--disable-jsound "
         run: |
           set -o pipefail
           unset ANDROID_NDK_ROOT ANDROID_HOME
