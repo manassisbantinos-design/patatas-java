@@ -30,6 +30,11 @@ jobs:
         run: |
           sed -i 's|--without-zlib \\|--without-zlib --without-bzip2 --with-brotli=no \\|' build_libs.sh
           grep -n 'without-bzip2' build_libs.sh
+      - name: Patch Android API 24 for getifaddrs
+        working-directory: reference-build
+        run: |
+          sed -i 's/API=21/API=24/g' set_devkit_path.sh || true
+          grep -RIn 'API=' set_devkit_path.sh ci_build_global.sh || true
       - name: Build OpenJDK 25 aarch64 Android (unmodified)
         working-directory: reference-build
         env:
