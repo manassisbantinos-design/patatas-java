@@ -32,3 +32,7 @@
 
 Estimate: prototype 2-5 days sessions, usable v0.1 1-2 weeks.
 Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.
+- [ ] Graal/Corretto route recorded in docs/GRAAL-CORRETTO-ARM.md:
+      OpenJDK fork first, Corretto patches cherry-picked with A/B,
+      Graal JIT dropped on phone (RAM/port cost), Native Image
+      incompatible with dynamic plugins. No branding/TCK claims.
