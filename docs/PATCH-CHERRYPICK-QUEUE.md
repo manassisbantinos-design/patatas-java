@@ -34,7 +34,7 @@ patch header before applying.
 | # | Source | Licence | Candidate area | Why it might help phone Leaf | Risk / gate |
 |---|---|---|---|---|---|
 | C1 | Amazon Corretto (corretto-25) | GPL-2.0+CE | Graviton/aarch64 perf patches, G1GC tuning, startup/CDS fixes | Platform-neutral HotSpot improvements already proven on ARM servers | Must apply to our OpenJDK 25 base; skip AWS-specific/logging patches |
-| C2 | Alibaba Dragonwell | GPL-2.0 (+CE per repo) | G1GC pause/startup patches, class-data sharing, aarch64 vectorisation | Startup + GC pauses are our visible costs (81.9s Done) | Dragonwell 8/11/17/21 lines — many patches won't apply to 25; check each |
+| C2 | Alibaba Dragonwell | GPL-2.0 (+CE per repo) | G1GC pause/startup patches, class-data sharing, aarch64 vectorisation | Startup + GC pauses are our visible costs (81.9s Done) | dragonwell25 repo exists (GPL-2.0); use 25 line only, 21-and-older patches need port check |
 | C3 | Tencent Kona | **Other/NOASSERTION on GitHub — verify before copying any code** | Container/footprint, GC tuning, startup | Small footprint ideas for 4GB phones | Licence gate first; ideas-only until licence confirmed compatible |
 | C4 | Huawei BiSheng | Check per-repo licence before copying | Kunpeng AArch64 vectorisation, ZGC aarch64 work | ARM instruction wins if they transfer to Kirin-class cores | Kunpeng ≠ Kirin; SIGILL/perf regression risk — A/B on lowest target phone mandatory |
 | C5 | OpenJDK upstream (jdk25u) | GPL-2.0+CE | aarch64 intrinsics, compact headers, string dedup improvements not yet in recipe base | Free wins, easiest rebase | Only what recipe base lacks; don't fork away from upstream |
@@ -73,3 +73,45 @@ branch only, RAM-gated, never blocks Patatas Java v0.1.
 Status: plan only. No Graal build exists, nothing faked, nothing
 published. Next real step remains: green baseline CI + phone swap
 test, then C5/C1 cherry-picks.
+
+
+## Refinement 2026-12-25 (Batch J): how candidates are found/scored
+
+Concrete sources, in order:
+1. **Corretto 25** (`corretto/corretto-25`, GPL-2.0, develop tracks
+   jdk25u): diff its `develop` against the matching jdk25u tag.
+   Corretto's own patch list is mostly vendor metadata + backports
+   already upstream — expect a short candidate list. Take only:
+   aarch64/HotSpot perf, G1GC, CDS/startup. Skip: vendor strings,
+   cacerts, AWS logging/monitoring, x86-only, macOS/Windows.
+2. **Dragonwell 25** (`dragonwell-project/dragonwell25`, GPL-2.0):
+   diff against jdk25u. Standard Edition only; Extended Edition
+   cloud features are not in the public repo / not for phones.
+   Take only: G1GC pause, CDS/startup, aarch64 intrinsics that do
+   not assume server cores (SVE width, many-core GC threads).
+   Skip: JFR/cloud diagnostics, crypto provider (Tongsuo), x86.
+3. Kona/BiSheng stay ideas-only until licence verified (C3/C4).
+
+Scoring per candidate (record in patch header, keep ≥6/10):
+- Applies clean to jdk25u base: +3 (context-only fix +1, rewrite 0)
+- Touches Leaf hot path (GC pause, class loading, aarch64 codegen,
+  string/array intrinsics): +3; cold path: +0
+- No new native deps / no glibc-only syscalls (bionic-safe): +2
+- Small (<300 lines) and upstreamable-shaped: +2; >1000 lines: −3
+- Needs server-class CPU features (SVE, >8 GC threads assumed): −4
+- Changes default behaviour for all users: −2 unless flag-gated
+
+Patch header template (mandatory, in patches/README.md queue order
+after 0009, numbering C1/C2 series as 0010+):
+```
+Source: corretto-25 | dragonwell25 @ <commit>
+Licence: GPL-2.0+CE (verified <date>)
+Upstream issue/PR: <link or none>
+Score: n/10 (breakdown)
+A/B: baseline Done/TPS/RSS vs patched, 3 runs median, Kirin 710
+Verdict: kept | dropped + why
+```
+One candidate per CI build, same A/B protocol above. Expected
+honest outcome: most Corretto/Dragonwell deltas are already in
+jdk25u or server-shaped; a kept patch is a bonus, not the plan.
+Plan remains baseline green → 0001-0009 → then C1/C2 candidates.
