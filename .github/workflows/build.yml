@@ -25,6 +25,8 @@ jobs:
           git rev-parse HEAD
           grep -RInE 'android-ndk|dl.google.com|jdk-24' ci_build_global.sh get_boot_jdk.sh || true
           df -h . && free -h && nproc
+      - name: Install build deps
+        run: sudo apt-get update && sudo apt-get install -y libbz2-dev
       - name: Build OpenJDK 25 aarch64 Android (unmodified)
         working-directory: reference-build
         env:
