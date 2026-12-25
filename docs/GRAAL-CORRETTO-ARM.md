@@ -36,5 +36,9 @@ each route really costs so we build the right one first.
 1. Patatas OpenJDK fork first, CI baseline, phone benchmark.
 2. Cherry-pick Corretto/OpenJDK-upstream ARM patches only with
    A/B wins; never claim Corretto/Graal branding or TCK.
-3. Graal JIT: not on phone (RAM + port cost). Native Image:
-   not for dynamic plugins. Both stay documented, not faked.
+3. Graal JIT: experiment branch exp/graal-jvmci only, JVMCI +
+   RAM gate (docs/PATCH-CHERRYPICK-QUEUE.md); not mainline.
+   Native Image: not for dynamic plugins. Documented, not faked.
+4. Base fork = FCL/Zalith Android-OpenJDK-Build recipe;
+   Corretto/Dragonwell/Kona/BiSheng = cherry-pick queue C1-C5
+   with A/B protocol (docs/PATCH-CHERRYPICK-QUEUE.md).

@@ -36,3 +36,10 @@ Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.
       OpenJDK fork first, Corretto patches cherry-picked with A/B,
       Graal JIT dropped on phone (RAM/port cost), Native Image
       incompatible with dynamic plugins. No branding/TCK claims.
+
+- [x] Base fork decided: FCL/Zalith Android-OpenJDK-Build recipe;
+      Corretto/Dragonwell/Kona/BiSheng cherry-pick queue C1-C5 +
+      A/B protocol + Graal exp/graal-jvmci RAM-gated branch plan
+      (docs/PATCH-CHERRYPICK-QUEUE.md, 2026-12-25; plan only)
+- [ ] After green baseline + phone test: C5/C1 cherry-picks, one
+      per CI build, keep only A/B wins

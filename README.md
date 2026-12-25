@@ -39,10 +39,12 @@ Expected gain vs current Android OpenJDK: mainly size/start/RAM and fewer
 warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
 
 ## Source / toolchain
-- Source: OpenJDK 21/25 + Android mobile patches (PojavLauncherTeam
-  android-openjdk-build-multiarch / AngelAuraMC Amethyst lineage), then
-  cherry-pick Corretto patches that are platform-neutral (Graviton/ARM
-  perf, security backports) where licence-compatible GPL-2.0+CE.
+- Base fork (2026-12-25): FCL/Zalith Android-OpenJDK-Build recipe
+  (AngelAuraMC mirror, fcl/BUILD_JRE_25 @ f20acbd3). Graal/Corretto
+  go INTO this fork as cherry-picks/experiment, not as replacement
+  base. Queue + A/B protocol: docs/PATCH-CHERRYPICK-QUEUE.md
+  (Corretto/Dragonwell/Kona/BiSheng, licence-gated; Graal compiler
+  = exp/graal-jvmci branch, JVMCI, RAM-gated).
 - Host: Linux x86_64, boot JDK 21/25, Android NDK (pinned version the
   mobile port expects — wrong NDK = compile errors), clang cross
   aarch64-linux-android, freetype/cups stubs headless.
