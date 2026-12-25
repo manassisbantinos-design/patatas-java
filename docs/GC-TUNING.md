@@ -54,3 +54,26 @@ chunk-gen load (Chunky radius run), GC pause total from
 MSPT p95 or idle RSS improves without TPS loss. Record results
 in docs/BENCHMARK.md; estimates until then: TPS +0–5%,
 pause spikes down, no 2x claims.
+
+## One-command A/B: scripts/ab-strip-gc.sh (2026-12-25)
+
+`scripts/ab-strip-gc.sh --jre <jre> [--variants stock,strip]
+[--presets baseline,g1,g1-compact,zgc] [--runs 3]
+[--xmx 700M|dynamic] [--jar <server.jar> --workdir <copy>]`
+copies the JRE per variant (source never mutated), strips the
+copies, probes GC flags per variant via gc-flags.sh, runs a
+precompiled smoke workload (alloc churn + duplicate strings +
+headless BufferedImage) N times per combo, and prints median
+wall/RSS/size with a >=5%-or-noise verdict vs stock+baseline.
+With `--jar` it also drives benchmark-jre.sh per combo.
+`--xmx dynamic` = all MemAvailable at invocation (max dynamic,
+re-measured each run; heap is fixed once the JVM starts).
+Default OUT is under cwd, not /tmp (variant copies are JRE-sized;
+small tmpfs fills mid-copy — the script checks free space first).
+
+Local check 2026-12-25 (desktop Temurin 25.0.5.1 x86_64, VM RAM
+starved, NOT phone evidence): stock 304 MB, strip 241 MB smoke
+OK, strip-aggressive 235 MB smoke FAILED on BufferedImage
+(no awt, exactly the documented breakage). Smoke timings were
+noise-dominated on the loaded VM — no gain claimed. Phone/Kirin
+710 A/B with --jar still decides every default.

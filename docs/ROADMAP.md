@@ -11,6 +11,9 @@
       tested, NOT yet run on a real built image)
 - [x] benchmark-jre.sh boot/RSS/TPS + CSV, dry-run plan
       (2026-12-25; fake-java tested, phone harness = TODO)
+- [x] ab-strip-gc.sh strip variants x GC presets A/B, median
+      verdict, dynamic heap, smoke+optional server (2026-12-25;
+      desktop-tested, phone A/B pending)
 - [x] ARM flags doc: validated flags only, no UseNeon, per-flag
       on-device validation procedure (docs/ARM-FLAGS.md)
 - [x] Concrete patch queue 0001–0009 with target tree, acceptance
