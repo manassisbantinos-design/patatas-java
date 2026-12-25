@@ -25,14 +25,18 @@ jobs:
           git rev-parse HEAD
           grep -RInE 'android-ndk|dl.google.com|jdk-24' ci_build_global.sh get_boot_jdk.sh || true
           df -h . && free -h && nproc
-      - name: Install build deps
-        run: sudo apt-get update && sudo apt-get install -y libbz2-dev
+      - name: Patch freetype bzip2 off (cross)
+        working-directory: reference-build
+        run: |
+          sed -i 's|--without-zlib \\|--without-zlib --without-bzip2 --with-brotli=no \\|' build_libs.sh
+          grep -n 'without-bzip2' build_libs.sh
       - name: Build OpenJDK 25 aarch64 Android (unmodified)
         working-directory: reference-build
         env:
           ANDROID_NDK_ROOT: ""
           ANDROID_HOME: ""
           DEBIAN_FRONTEND: noninteractive
+          EXTRA_ARGS: "--without-bzip2 --with-brotli=no"
         run: |
           set -o pipefail
           unset ANDROID_NDK_ROOT ANDROID_HOME
