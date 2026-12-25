@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Validate GC/JVM tuning flags against a real java binary and print
+# only the preset flags that actually start on that build.
+#
+# Usage:
+#   gc-flags.sh --java <path-to-java> [--preset g1|g1-compact|zgc]
+#               [--pause-ms 50|100|200] [--check-only]
+#
+# Why: a flag that is real on one JDK build can be unrecognized,
+# deprecated or experimental-gated on another (e.g. compact object
+# headers, UseCompressedClassPointers deprecation in 25). Shipping
+# an unrecognized -XX flag aborts JVM startup, so presets are
+# probed flag-by-flag with `java <flag> -version` and only passing
+# flags are emitted. Rejected flags are reported on stderr.
+#
+# Honest limits:
+#   * This validates that flags START, not that they help. Gain is
+#     decided by the A/B protocol in docs/GC-TUNING.md on the
+#     target phone (MSPT p95 / idle RSS), never by this script.
+#   * Run it on the shipped Android ARM64 runtime before baking a
+#     preset into defaults; a desktop x86_64 pass proves nothing
+#     about the phone build.
+#   * -XX:+UseNeon is deliberately absent: HotSpot has no such
+#     option (verified: "Unrecognized VM option"), ASIMD is
+#     runtime-detected on ARMv8.
+set -euo pipefail
+
+JAVA=""
+PRESET="g1"
+PAUSE_MS="100"
+CHECK_ONLY=0
+
+usage() {
+  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --java) JAVA="${2:?--java needs a path}"; shift 2 ;;
+    --preset) PRESET="${2:?--preset needs a name}"; shift 2 ;;
+    --pause-ms) PAUSE_MS="${2:?--pause-ms needs ms}"; shift 2 ;;
+    --check-only) CHECK_ONLY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$JAVA" ] || { echo "--java is required" >&2; usage >&2; exit 2; }
+[ -x "$JAVA" ] || { echo "java not executable: $JAVA" >&2; exit 1; }
+case "$PAUSE_MS" in
+  50|100|200) ;;
+  *) echo "--pause-ms must be 50, 100 or 200 (A/B values)" >&2; exit 2 ;;
+esac
+
+# Candidate flags per preset. Order matters only for readability;
+# heap sizing (-Xms/-Xmx) is the app's choice and not emitted here.
+case "$PRESET" in
+  g1)
+    CANDIDATES=(
+      "-XX:+UseG1GC"
+      "-XX:MaxGCPauseMillis=$PAUSE_MS"
+      "-XX:+UseStringDeduplication"
+      "-XX:G1PeriodicGCInterval=120000"
+      "-Djava.awt.headless=true"
+    ) ;;
+  g1-compact)
+    CANDIDATES=(
+      "-XX:+UseG1GC"
+      "-XX:MaxGCPauseMillis=$PAUSE_MS"
+      "-XX:+UseStringDeduplication"
+      "-XX:G1PeriodicGCInterval=120000"
+      "-XX:+UseCompactObjectHeaders"
+      "-Djava.awt.headless=true"
+    ) ;;
+  zgc)
+    # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
+    # 4 GB phone. Included so the comparison is one command away.
+    CANDIDATES=(
+      "-XX:+UseZGC"
+      "-Djava.awt.headless=true"
+    ) ;;
+  *)
+    echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;
+esac
+
+echo "java: $JAVA" >&2
+VERSION_OUT="$("$JAVA" -version 2>&1)" || {
+  echo "java -version failed: $JAVA" >&2; exit 1; }
+printf '%s\n' "$VERSION_OUT" | head -1 >&2
+case "$VERSION_OUT" in
+  *[Vv]ersion*|*OpenJDK*|*Temurin*) ;;
+  *) echo "not a java binary (no version banner): $JAVA" >&2; exit 1 ;;
+esac
+echo "preset: $PRESET (pause-ms=$PAUSE_MS)" >&2
+
+ACCEPTED=()
+REJECTED=0
+for flag in "${CANDIDATES[@]}"; do
+  out="$("$JAVA" "$flag" -version 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    ACCEPTED+=("$flag")
+    echo "OK      $flag" >&2
+    # Surface deprecation warnings instead of hiding them.
+    printf '%s\n' "$out" | grep -i 'warning' >&2 || true
+  else
+    REJECTED=$((REJECTED + 1))
+    echo "REJECT  $flag" >&2
+    printf '%s\n' "$out" | head -2 >&2
+  fi
+done
+
+# The whole accepted set must also start together (flag conflicts
+# only show up in combination, e.g. two collectors at once).
+if [ "${#ACCEPTED[@]}" -gt 0 ]; then
+  if "$JAVA" "${ACCEPTED[@]}" -version >/dev/null 2>&1; then
+    echo "OK      combined preset starts" >&2
+  else
+    echo "FAIL    combined preset does not start" >&2
+    exit 1
+  fi
+fi
+
+if [ "$CHECK_ONLY" -eq 0 ]; then
+  # Single line, space-separated: safe to paste into app launch args
+  # or pass after `--` to scripts/benchmark-jre.sh (word-splitting
+  # is the caller's explicit choice there).
+  printf '%s\n' "${ACCEPTED[*]}"
+fi
+
+# Rejected candidates are information, not failure: the emitted
+# preset is still safe to start. Exit non-zero only above.
+[ "$REJECTED" -eq 0 ] || echo "note: $REJECTED candidate(s) rejected on this build" >&2
+exit 0

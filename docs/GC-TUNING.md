@@ -20,6 +20,32 @@ the validation procedure in ARM-FLAGS.md on the shipped build.
 | ZGC (`-XX:+UseZGC`) A/B only | Sub-ms pauses in theory | Higher CPU/RAM overhead; on 4 GB phone likely loses to G1 — measure, don't assume. Honor server ZGC test was boot-unverified |
 | Shenandoah | Not in stock OpenJDK Android builds | Skip unless build proves otherwise |
 
+## Flag validation script
+
+`scripts/gc-flags.sh --java <java> [--preset g1|g1-compact|zgc]
+[--pause-ms 50|100|200]` probes each candidate flag with
+`java <flag> -version`, then the combined set, and prints only
+flags that start on that exact build (rejections on stderr).
+Feed the output to `scripts/benchmark-jre.sh ... -- <flags>` for
+the A/B below. Validating startup is not evidence of gain.
+
+Local check 2026-12-25 (desktop Temurin 25.0.5.1 x86_64, NOT the
+phone/ARM build): all three presets start, including
+`-XX:+UseCompactObjectHeaders` without experimental unlock
+(product flag in 25, default off); `UseG1GC`/`UseCompressedOops`
+already ergonomic-on, `MaxGCPauseMillis` default 200,
+`G1PeriodicGCInterval` default 0. `-XX:+UseCompressedClassPointers`
+starts but is deprecated in 25 — do not ship it.
+`-XX:+UseNeon` confirmed unrecognized. Re-run on the Android
+ARM64 runtime before any default changes.
+
+Strip check same day (copy of that JDK, 303 MB): default
+`strip-runtime.sh --apply` → 240 MB (~63.9 MB reclaimable),
+`java -version` and headless `BufferedImage` OK.
+`--aggressive --no-jfr` → 235 MB, java starts but
+`BufferedImage` throws `UnsatisfiedLinkError: no awt` — exactly
+the documented plugin breakage, so aggressive stays opt-in.
+
 ## A/B protocol
 Same world copy, same view/simulation distance, 3 runs each,
 median: boot Done s, idle RSS after GC, TPS/MSPT avg+p95 with
