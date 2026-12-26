@@ -1,10 +1,14 @@
 # Patatas Java — own native Android ARM64 Java runtime
 
-Status 2026-12-26: **not usable-proven/stable.** Latest pushed
-head `76758f5`; CI #22 succeeded (19m48s, checked 2026-12-26
-12:44 EET) with artifacts `patatas-java-jre25-aarch64-unmodified`
-(36.6 MB) and `patatas-java-build-log` (313 KB), GitHub-only,
-not downloaded/verified locally or phone-tested. Previous head
+Status 2026-12-26: **not proven usable/stable, no proven gain.**
+Head `96cc1ac` (2026-12-26 12:44 EET push); its CI #23 was
+still running (Build OpenJDK 25 step) as of 2026-12-26 13:44 EET
+— do not read it as green yet.
+Previous head `76758f5` had CI #22 succeeded (19m48s, checked
+2026-12-26 12:44 EET) with artifacts
+`patatas-java-jre25-aarch64-unmodified` (36.6 MB) and
+`patatas-java-build-log` (313 KB), GitHub-only,
+not downloaded/verified locally or phone-tested. Before that
 `dc8aa22` had CI #21 succeeded; CI #20 failed at the verify gate
 (exit 2, no JRE artifact); earlier green runs #15 (24m08s),
 #18 (26m13s) and #19 are historical only.
@@ -44,8 +48,10 @@ port and improving it: realistic.
    does not reject it; keep honest vendor `PatatasMC`.
 6. Bundle libc++_shared correctly (bug found 2026-12-24), test on Android 10+.
 
-Expected gain vs current Android OpenJDK: mainly size/start/RAM and fewer
-warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
+Hoped-for gain vs current Android OpenJDK (unmeasured estimate,
+not a proven claim): mainly size/start/RAM and fewer warnings,
+maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
+No A/B or phone measurement exists yet.
 
 ## Source / toolchain
 - Base fork (2026-12-25): FCL/Zalith Android-OpenJDK-Build recipe
@@ -94,9 +100,11 @@ warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
   print, Android ARM64 build, tar/file verify, sha256, artifact only.
 - Superseded same day: repo created, CI green (#15/#18, historical;
   CI #20 failed at the verify gate, previous head `dc8aa22` CI #21 succeeded
-  — see Status above), artifact on GitHub. Next: after CI #21 success,
-  browser-download artifact, verify/phone-prep gate, record exact
-  NDK rNN from CI log, phone swap Leaf Done/TPS.
+  — see Status above), artifact on GitHub. Next (per Status
+  above, not this historical note): check the pending CI for
+  head `96cc1ac`, then browser-download artifact,
+  verify/phone-prep gate, record exact NDK rNN from CI log,
+  phone swap Leaf Done/TPS.
 
 ## Batch update 2026-12-25 (local advance, still no build/publish)
 - `scripts/strip-runtime.sh` is now real: dry-run by default

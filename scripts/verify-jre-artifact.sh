@@ -17,8 +17,9 @@
 # lib/server/libjvm.so, lib/libjava.so, lib/libjli.so (or lib/jli/) or
 # any other shipped .so not an AArch64 ELF; a glibc interpreter
 # (ld-linux*) or glibc DT_NEEDED (libc.so.6) on any of those; missing/
-# empty required libs; release JAVA_VERSION not 25* or OS_ARCH not
-# aarch64/arm64 when present; ELF arch unverifiable (neither readelf
+# empty required libs or empty lib/modules file; release JAVA_VERSION
+# not 25* or OS_ARCH not aarch64/arm64 when present; ELF arch
+# unverifiable (neither readelf
 # nor file available / unparseable). One wrong-arch .so only crashes
 # when that library loads on the phone, so the whole tree is scanned.
 # WARN only: no PT_INTERP, unexpected non-bionic interpreter,
@@ -310,6 +311,12 @@ if [ -e "$JRE/lib/modules" ]; then
   mod_size="$(stat -c %s "$JRE/lib/modules" 2>/dev/null || echo 0)"
   info "lib/modules present ($mod_size bytes)"
   count=""
+  if [ -f "$JRE/lib/modules" ] && [ ! -s "$JRE/lib/modules" ]; then
+    # Present-but-empty jimage is a broken/truncated artifact, not a
+    # soft unknown: the JVM cannot boot without its module image.
+    fail "lib/modules is an empty file (truncated jimage; JVM cannot boot)"
+    count="skipped-empty"
+  fi
   # Preferred: MODULES="..." in the release file (no execution needed).
   if [ -f "$JRE/release" ]; then
     mods="$(sed -n 's/^MODULES="\(.*\)"$/\1/p' "$JRE/release" | head -1)"
