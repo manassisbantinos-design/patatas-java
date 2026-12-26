@@ -1,13 +1,13 @@
 # Patatas Java — own native Android ARM64 Java runtime
 
-Status 2026-12-26: **not usable-proven/stable.** Latest CI #20
-failed at the verify gate (exit 2, no JRE artifact); earlier green
-runs #15 (24m08s), #18 (26m13s) and #19 are historical only —
-#15/#18 produced artifact `patatas-java-jre25-aarch64-unmodified`
-(36.6 MB, GitHub-only, not downloaded/verified locally or
-phone-tested). A local verify-script fix is pending push and
-needs a new CI run to confirm; CI #20 does not cover it.
-Nothing published, PatatasMC app unchanged.
+Status 2026-12-26: **not usable-proven/stable.** Head `dc8aa22`,
+CI #21 succeeded. Previous CI #20 failed at the verify gate
+(exit 2, no JRE artifact); earlier green runs #15 (24m08s),
+#18 (26m13s) and #19 are historical only — #15/#18 produced
+artifact `patatas-java-jre25-aarch64-unmodified` (36.6 MB,
+GitHub-only, not downloaded/verified locally or phone-tested).
+Nothing published, PatatasMC app unchanged (0.3.3 staged,
+phone-unverified).
 **No publish without Manassis approval.** Usable gate:
 docs/USABLE-JAVA-GATE.md; phone swap: docs/PHONE-PREP.md.
 
@@ -91,8 +91,8 @@ warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
 - CI workflow completed dispatch-only: pinned recipe input, NDK/boot-JDK
   print, Android ARM64 build, tar/file verify, sha256, artifact only.
 - Superseded same day: repo created, CI green (#15/#18, historical;
-  latest CI #20 failed at the verify gate — see Status above),
-  artifact on GitHub. Next: push pending verify fix + new CI run,
+  CI #20 failed at the verify gate, head `dc8aa22` CI #21 succeeded
+  — see Status above), artifact on GitHub. Next: after CI #21 success,
   browser-download artifact, verify/phone-prep gate, record exact
   NDK rNN from CI log, phone swap Leaf Done/TPS.
 
@@ -118,8 +118,8 @@ warnings, maybe 5-15% TPS from tuning/CDS. Not 2x. CPU is the limit.
 - `patches/README.md`: concrete queue 0001–0009 with target tree
   (recipe vs OpenJDK source vs Leaf fork vs packaging), acceptance
   test and risk per patch. No patch files yet.
-- Superseded: CI green then, artifact GitHub-only (latest CI #20
-  failed at the verify gate; local fix pending push — see Status
-  above). Blockers now: push fix + green CI -> signed-in artifact
+- Superseded: CI green then, artifact GitHub-only (CI #20 failed
+  at the verify gate; head `dc8aa22` CI #21 succeeded — see Status
+  above). Blockers now: green CI -> signed-in artifact
   download -> verify gate -> reversible phone swap/A-B. Nothing
   published, app unchanged, no publish without Manassis approval.
