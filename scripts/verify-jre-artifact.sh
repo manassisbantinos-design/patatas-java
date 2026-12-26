@@ -2,7 +2,10 @@
 # Verify an extracted Patatas Java (Android ARM64 / bionic) JRE artifact.
 #
 # Usage:
-#   verify-jre-artifact.sh <extracted-jre-dir>
+#   verify-jre-artifact.sh [<extracted-jre-dir>]
+# With no argument (CI gate), auto-detects /tmp/jre-check or a
+# jre25-*.tar.xz tarball (./, reference-build/, ../reference-build/)
+# and extracts it to a temp dir for verification.
 #
 # Example (CI artifact tarball, after download):
 #   mkdir -p /tmp/jre-check && tar -xf jre25-*.tar.xz -C /tmp/jre-check
@@ -32,9 +35,27 @@ usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
-  "") usage >&2; exit 2 ;;
 esac
-[ $# -eq 1 ] || { echo "extra arguments: $*" >&2; usage >&2; exit 2; }
+[ $# -le 1 ] || { echo "extra arguments: $*" >&2; usage >&2; exit 2; }
+if [ $# -eq 0 ]; then
+  # -L too: a broken-symlink bin/java must route to the explicit
+  # broken-symlink FAIL below, not fall through to "no tarball found".
+  if [ -e /tmp/jre-check/bin/java ] || [ -L /tmp/jre-check/bin/java ] \
+     || ls -d /tmp/jre-check/*/bin/java >/dev/null 2>&1; then
+    set -- /tmp/jre-check
+  else
+    tarball=""
+    for cand in ./jre25-*.tar.xz reference-build/jre25-*.tar.xz ../reference-build/jre25-*.tar.xz; do
+      [ -f "$cand" ] && { tarball="$cand"; break; }
+    done
+    [ -n "$tarball" ] || { echo "no arg and no jre25-*.tar.xz found (./, reference-build/, ../reference-build/)" >&2; usage >&2; exit 2; }
+    tmpdir="$(mktemp -d)" || exit 2
+    trap 'rm -rf "$tmpdir"' EXIT
+    echo "INFO auto-extracting $tarball -> $tmpdir"
+    tar -xJf "$tarball" -C "$tmpdir" || { echo "extract failed: $tarball" >&2; exit 2; }
+    set -- "$tmpdir"
+  fi
+fi
 
 PASSES=0 FAILS=0 WARNS=0
 pass() { PASSES=$((PASSES + 1)); echo "PASS $*"; }
@@ -235,7 +256,7 @@ while IFS= read -r -d '' so; do
     fail "$rel ELF arch unverifiable: neither readelf nor file installed"
     scan_bad=$((scan_bad + 1))
   fi
-done < <(find "$JRE" \( -type f -o -type l \) -name '*.so' -print0 2>/dev/null)
+done < <(find "$JRE" \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.[0-9]*' \) -print0 2>/dev/null)
 if [ "$scan_bad" -eq 0 ]; then
   pass "native scan: $scan_total additional .so files all AArch64, no glibc DT_NEEDED"
 else
