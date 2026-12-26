@@ -1,17 +1,17 @@
 # Patatas Java — own native Android ARM64 Java runtime
 
 Status 2026-12-26: **not proven usable/stable, no proven gain.**
-Head `96cc1ac` (2026-12-26 12:44 EET push); its CI #23 was
-still running (Build OpenJDK 25 step) as of 2026-12-26 13:44 EET
-— do not read it as green yet.
-Previous head `76758f5` had CI #22 succeeded (19m48s, checked
-2026-12-26 12:44 EET) with artifacts
-`patatas-java-jre25-aarch64-unmodified` (36.6 MB) and
-`patatas-java-build-log` (313 KB), GitHub-only,
-not downloaded/verified locally or phone-tested. Before that
-`dc8aa22` had CI #21 succeeded; CI #20 failed at the verify gate
-(exit 2, no JRE artifact); earlier green runs #15 (24m08s),
-#18 (26m13s) and #19 are historical only.
+Head `cbdcf5a1d336` (2026-12-26 13:44 EET push); its CI #24 was
+in_progress as of 2026-12-26 ~15:28 EET (verified via public
+GitHub REST) — do not read it as green yet.
+Previous head `96cc1ac` had CI #23 completed/success with
+artifacts `patatas-java-jre25-aarch64-unmodified` and
+`patatas-java-build-log`, GitHub-only, not
+downloaded/verified locally or phone-tested. Before that
+`76758f5` had CI #22 succeeded (19m48s, checked
+2026-12-26 12:44 EET), `dc8aa22` CI #21 succeeded; CI #20
+failed at the verify gate (exit 2, no JRE artifact); earlier
+green runs #15 (24m08s), #18 (26m13s) and #19 are historical only.
 Nothing published, PatatasMC app unchanged (0.3.3 staged,
 phone-unverified).
 **No publish without Manassis approval.** Usable gate:
@@ -99,10 +99,10 @@ No A/B or phone measurement exists yet.
 - CI workflow completed dispatch-only: pinned recipe input, NDK/boot-JDK
   print, Android ARM64 build, tar/file verify, sha256, artifact only.
 - Superseded same day: repo created, CI green (#15/#18, historical;
-  CI #20 failed at the verify gate, previous head `dc8aa22` CI #21 succeeded
-  — see Status above), artifact on GitHub. Next (per Status
-  above, not this historical note): check the pending CI for
-  head `96cc1ac`, then browser-download artifact,
+  CI #20 failed at the verify gate — see Status above for current
+  heads/CI), artifact on GitHub. Next (per Status
+  above, not this historical note): check the pending CI #24 for
+  head `cbdcf5a1d336`, then browser-download artifact,
   verify/phone-prep gate, record exact NDK rNN from CI log,
   phone swap Leaf Done/TPS.
 
@@ -128,8 +128,7 @@ No A/B or phone measurement exists yet.
 - `patches/README.md`: concrete queue 0001–0009 with target tree
   (recipe vs OpenJDK source vs Leaf fork vs packaging), acceptance
   test and risk per patch. No patch files yet.
-- Superseded: CI green then, artifact GitHub-only (CI #20 failed
-  at the verify gate; previous head `dc8aa22` CI #21 succeeded — see Status
-  above). Blockers now: green CI -> signed-in artifact
+- Superseded: CI green then, artifact GitHub-only (see Status
+  above for current heads/CI). Blockers now: green CI -> signed-in artifact
   download -> verify gate -> reversible phone swap/A-B. Nothing
   published, app unchanged, no publish without Manassis approval.
