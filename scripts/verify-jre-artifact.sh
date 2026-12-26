@@ -23,7 +23,9 @@
 # when that library loads on the phone, so the whole tree is scanned.
 # WARN only: no PT_INTERP, unexpected non-bionic interpreter,
 # missing lib/modules, missing lib/libc++_shared.so (the PatatasMC app
-# bundles it in jniLibs; see verify.sh), unknown module count.
+# bundles it in jniLibs; see verify.sh), unknown module count, and
+# DT_NEEDED unverifiable when readelf is absent (file-only mode can
+# check ELF arch/interpreter but not linked libraries).
 #
 # This is a static check: it never executes the artifact's bin/java
 # (an AArch64 bionic binary cannot run on an x86_64 CI host anyway).
@@ -143,8 +145,17 @@ needed_libs() {
 }
 
 # check_no_glibc_needed <path> <label>
+dt_needed_warned=0
 check_no_glibc_needed() {
   local path="$1" label="$2" needed bad=""
+  if [ "$have_readelf" -ne 1 ]; then
+    # file-only mode: never silently imply the glibc check ran.
+    if [ "$dt_needed_warned" -eq 0 ]; then
+      warn "DT_NEEDED unverifiable: readelf not installed (glibc library check skipped)"
+      dt_needed_warned=1
+    fi
+    return 0
+  fi
   needed="$(needed_libs "$path")"
   [ -n "$needed" ] || return 0
   bad="$(printf '%s\n' "$needed" \
@@ -257,8 +268,17 @@ while IFS= read -r -d '' so; do
     scan_bad=$((scan_bad + 1))
   fi
 done < <(find "$JRE" \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.[0-9]*' \) -print0 2>/dev/null)
+if [ "$have_readelf" -ne 1 ] && [ "$scan_total" -gt 0 ] \
+   && [ "$dt_needed_warned" -eq 0 ]; then
+  warn "DT_NEEDED unverifiable: readelf not installed (glibc library check skipped)"
+  dt_needed_warned=1
+fi
 if [ "$scan_bad" -eq 0 ]; then
-  pass "native scan: $scan_total additional .so files all AArch64, no glibc DT_NEEDED"
+  if [ "$have_readelf" -eq 1 ]; then
+    pass "native scan: $scan_total additional .so files all AArch64, no glibc DT_NEEDED"
+  else
+    pass "native scan: $scan_total additional .so files all AArch64 (DT_NEEDED not checked, no readelf)"
+  fi
 else
   info "native scan: $scan_bad of $scan_total additional .so files failed (see FAIL lines)"
 fi
