@@ -54,8 +54,21 @@ if [ $# -eq 0 ]; then
     [ -n "$tarball" ] || { echo "no arg and no jre25-*.tar.xz found (./, reference-build/, ../reference-build/)" >&2; usage >&2; exit 2; }
     tmpdir="$(mktemp -d)" || exit 2
     trap 'rm -rf "$tmpdir"' EXIT
+    # Fail closed on a hostile/corrupt tarball before extracting:
+    # absolute or .. entry names, device/fifo entries, and symlink/
+    # hardlink targets that are absolute or climb out with ../ must
+    # never land outside the temp dir (GNU tar strips some of this,
+    # other tars do not -- do not rely on the local tar's mood).
+    # Legit JRE symlinks are relative and stay inside the tree.
+    listing="$(tar -tvJf "$tarball" 2>/dev/null)" || {
+      echo "cannot list tarball: $tarball" >&2; exit 2; }
+    if printf '%s\n' "$listing" | grep -Eq \
+        '^[cbp]|(^| )(/|\.\./|[^ ]*/\.\./)| -> (/|\.\./|[^ ]*/\.\./)| link to (/|\.\./)'; then
+      echo "FAIL unsafe tar entry (absolute/.. path, device/fifo, or escaping link target): $tarball" >&2
+      exit 2
+    fi
     echo "INFO auto-extracting $tarball -> $tmpdir"
-    tar -xJf "$tarball" -C "$tmpdir" || { echo "extract failed: $tarball" >&2; exit 2; }
+    tar --no-same-owner -xJf "$tarball" -C "$tmpdir" || { echo "extract failed: $tarball" >&2; exit 2; }
     set -- "$tmpdir"
   fi
 fi
