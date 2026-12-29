@@ -66,6 +66,8 @@ esac
 # do not exist, would otherwise run as plain g1 and poison an A/B;
 # the app gates COH on javaVersion >= 25 for the same reason).
 # Non-defining rejections stay non-fatal notes.
+# NativeMemoryTracking=off explicit: diagnostic overhead must not
+# sneak in via JAVA_TOOL_OPTIONS on the phone (later flag wins).
 # -Djdk.nio.maxCachedBufferSize=262144 in every preset (same as
 # the app launch flags): caps per-thread cached direct buffers
 # (Netty/file IO) so they cannot quietly hold phone RAM.
@@ -81,6 +83,7 @@ case "$PRESET" in
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
+      "-XX:NativeMemoryTracking=off"
     ) ;;
   g1-compact)
     REQUIRED="-XX:+UseCompactObjectHeaders"
@@ -94,6 +97,7 @@ case "$PRESET" in
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
+      "-XX:NativeMemoryTracking=off"
     ) ;;
   zgc)
     # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
@@ -105,6 +109,7 @@ case "$PRESET" in
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
+      "-XX:NativeMemoryTracking=off"
     ) ;;
   *)
     echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;
