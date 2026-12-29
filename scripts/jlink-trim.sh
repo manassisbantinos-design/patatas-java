@@ -39,7 +39,7 @@ source "$ENV_FILE"
 # Concrete modules a Leaf+Geyser+plugins image must resolve.
 # java.se in the config list expands to most of these; the
 # release file lists resolved modules, so verify these names.
-REQUIRED="java.base java.compiler java.desktop java.instrument java.logging java.management java.naming java.net.http java.prefs java.scripting java.sql java.xml jdk.charsets jdk.crypto.ec jdk.management jdk.unsupported"
+REQUIRED="java.base java.compiler java.desktop java.instrument java.logging java.management java.naming java.net.http java.prefs java.scripting java.sql java.xml jdk.charsets jdk.crypto.ec jdk.localedata jdk.management jdk.unsupported jdk.zipfs"
 
 in_list() { # <csv-or-space list> <item>
   case ",${1// /,}," in *",$2,"*) return 0 ;; *) return 1 ;; esac

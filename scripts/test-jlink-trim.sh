@@ -22,7 +22,7 @@ PATATAS_JLINK_BASELINE_SHA256="$5"
 PATATAS_JLINK_SMOKE="$6"
 EOF
 }
-GOOD_MODS="java.se,jdk.charsets,jdk.crypto.ec,jdk.management,jdk.unsupported"
+GOOD_MODS="java.se,jdk.charsets,jdk.crypto.ec,jdk.localedata,jdk.management,jdk.unsupported,jdk.zipfs"
 SHA="$(printf 'a%.0s' $(seq 64))"
 mk_env "$TMP/off.env"  off "$GOOD_MODS" "" "" ""
 mk_env "$TMP/on.env"   on  "$GOOD_MODS" "" "$SHA" "leaf+geyser+plugins"
@@ -55,7 +55,7 @@ expect "plan passes" 0 $OFF --plan
   || { fail=$((fail+1)); echo "FAIL modules wrong when on"; }
 
 # Fake images via release MODULES.
-REQ="java.base java.compiler java.desktop java.instrument java.logging java.management java.naming java.net.http java.prefs java.scripting java.sql java.xml jdk.charsets jdk.crypto.ec jdk.management jdk.unsupported"
+REQ="java.base java.compiler java.desktop java.instrument java.logging java.management java.naming java.net.http java.prefs java.scripting java.sql java.xml jdk.charsets jdk.crypto.ec jdk.localedata jdk.management jdk.unsupported jdk.zipfs"
 mkdir -p "$TMP/stock" "$TMP/trimmed" "$TMP/broken" "$TMP/norelease" "$TMP/dupimg"
 printf 'MODULES="%s jdk.jlink jdk.jshell"\n' "$REQ" > "$TMP/stock/release"
 printf 'MODULES="%s"\n' "$REQ" > "$TMP/trimmed/release"
@@ -71,6 +71,9 @@ expect "missing required modules fail --require" 1 $OFF --verify-dir "$TMP/broke
 expect "duplicate in release fails even off" 1 $OFF --verify-dir "$TMP/dupimg"
 expect "no release unverifiable-pass when off" 0 $OFF --verify-dir "$TMP/norelease"
 expect "no release fails --require" 1 $OFF --verify-dir "$TMP/norelease" --require
+mkdir -p "$TMP/nozipfs"
+printf 'MODULES="%s"\n' "${REQ% jdk.zipfs}" > "$TMP/nozipfs/release"
+expect "image missing jdk.zipfs fails --require" 1 $OFF --verify-dir "$TMP/nozipfs" --require
 expect "missing dir fails" 1 $OFF --verify-dir "$TMP/nope"
 
 echo "RESULT $pass passed, $fail failed"
