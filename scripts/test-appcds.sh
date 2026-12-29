@@ -109,6 +109,13 @@ rm "$GOOD/sub/patatas-leaf.jsa"
 # not -- ambiguous provenance must fail, not pass on the good copy.
 printf 'jar_sha256=%s\n' "$(printf 'c%.0s' $(seq 64))" >> "$GOOD/patatas-leaf.jsa.manifest"
 expect "duplicate manifest key fails"            1 "$ON" --verify-dir "$GOOD" --require
+# Unknown manifest key: provenance from another scheme, fail loud.
+# (Remove the duplicate line first so only the unknown key is wrong.)
+sed -i '$d' "$GOOD/patatas-leaf.jsa.manifest"
+printf 'evil_key=1\n' >> "$GOOD/patatas-leaf.jsa.manifest"
+expect "unknown manifest key fails"              1 "$ON" --verify-dir "$GOOD" --require
+sed -i '$d' "$GOOD/patatas-leaf.jsa.manifest"
+expect "clean manifest passes again"             0 "$ON" --verify-dir "$GOOD" --require
 
 echo "---"
 echo "test-appcds: $PASS passed, $FAIL failed"

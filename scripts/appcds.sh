@@ -203,6 +203,16 @@ verify_dir() {
     echo "FAIL manifest $manifest has duplicate key: $dup_key (ambiguous provenance)" >&2
     return 1
   fi
+  # Unknown keys are ambiguous provenance too: a manifest from
+  # a different/newer scheme must fail loud, not be half-read.
+  local bad_key
+  bad_key="$(sed -n 's/^\([A-Za-z0-9_]*\)=.*/\1/p' "$manifest" \
+    | grep -vxE 'jar_sha256|jre_fingerprint|compact_headers|xshare' \
+    | head -1 || true)"
+  if [ -n "$bad_key" ]; then
+    echo "FAIL manifest $manifest has unknown key: $bad_key (not in jar_sha256/jre_fingerprint/compact_headers/xshare)" >&2
+    return 1
+  fi
   for line in "xshare=auto"; do
     grep -qx "$line" "$manifest" || { echo "FAIL manifest $manifest lacks exact line: $line" >&2; return 1; }
   done
