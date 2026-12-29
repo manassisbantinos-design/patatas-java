@@ -36,8 +36,16 @@
 #       as .jsa, plus a sidecar manifest
 #       (<archive>.manifest) whose jar_sha256 /
 #       jre_fingerprint / compact_headers / xshare lines match
-#       config exactly. Missing archive: pass only when off
-#       AND --require absent (reported ABSENT, never present).
+#       config exactly. If the dir also contains the actual
+#       image (lib/modules), its sha256 must equal the
+#       manifest jre_fingerprint: manifest+config agreeing
+#       with each other is NOT enough, because a jlink trim
+#       or any JRE rebuild changes lib/modules and silently
+#       stales the archive (gate-interaction audit 2026-12-29).
+#       No lib/modules in dir = fingerprint explicitly
+#       reported NOT checked against an image. Missing
+#       archive: pass only when off AND --require absent
+#       (reported ABSENT, never present).
 #       Present-but-wrong fails even when off. This is a
 #       staging check, NOT proof the JVM accepts the archive:
 #       that proof is a training-device boot with
@@ -125,7 +133,16 @@ PLAN ONLY — nothing is trained, built or downloaded here.
             the archive stale and the JVM falls back to a
             normal boot instead of refusing to start; retrain
             and re-pin on every Leaf/JRE bump).
-  gate:     scripts/appcds.sh --verify-dir <staging-dir> --require
+  order:    decide the FINAL image first (jlink trim on/off,
+            module list, compress), THEN train. Trimming or
+            rebuilding changes lib/modules, which changes the
+            fingerprint and stales any archive trained before
+            it; strip-runtime.sh does not touch lib/modules.
+            Native .so staging (lib/patatas-native/) does not
+            affect the archive. Verify against the JRE dir
+            itself, not an archive-only staging dir, so the
+            fingerprint is checked against the real image.
+  gate:     scripts/appcds.sh --verify-dir <jre-dir> --require
             must pass before packaging; coordinate with the
             app's existing AppCDS first (docs/APPCDS.md) so
             two archives do not fight.
@@ -187,6 +204,36 @@ verify_dir() {
       grep -qx "$line" "$manifest" \
         || { echo "FAIL manifest $manifest does not match config pin: $line (stale archive for this jar/JRE/layout)" >&2; return 1; }
     done
+  fi
+  # Fingerprint vs the ACTUAL image, when the image is in the
+  # dir. Without this, manifest+config can agree with each
+  # other while both are stale for the shipped lib/modules
+  # (jlink trim / JRE rebuild after training): gate passes,
+  # JVM silently ignores the archive under -Xshare:auto, and
+  # the claimed CDS gain is fiction. Present image + mismatch
+  # fails even when off (present-but-wrong rule).
+  local modules mcount mfp actual
+  modules="$(find "$dir" -path '*/lib/modules' -type f | sort)"
+  mcount="$(printf '%s' "$modules" | grep -c . || true)"
+  if [ -z "$modules" ]; then
+    echo "NOTE fingerprint NOT checked against an image (no lib/modules under $dir; manifest/config agreement only — verify against the JRE dir before packaging)"
+  elif [ "$mcount" -gt 1 ]; then
+    echo "FAIL multiple lib/modules under $dir (ambiguous which image the archive must match):" >&2
+    printf '%s\n' "$modules" >&2; return 1
+  else
+    mfp="$(sed -n 's/^jre_fingerprint=//p' "$manifest" | head -1)"
+    if ! printf '%s' "$mfp" | grep -qE '^[0-9a-f]{64}$'; then
+      echo "FAIL manifest $manifest has no valid jre_fingerprint but an image is present ($modules); archive provenance unverifiable" >&2
+      return 1
+    fi
+    command -v sha256sum >/dev/null \
+      || { echo "FAIL sha256sum not available; cannot check fingerprint against $modules" >&2; return 1; }
+    actual="$(sha256sum "$modules" | awk '{print $1}')"
+    if [ "$actual" != "$mfp" ]; then
+      echo "FAIL stale archive: manifest jre_fingerprint=$mfp but actual $modules sha256=$actual (image changed after training — jlink trim/rebuild? retrain + re-pin, see --plan order)" >&2
+      return 1
+    fi
+    echo "OK fingerprint matches actual image $modules"
   fi
   echo "OK $found ($size bytes, manifest present; JVM acceptance still needs the -Xshare:on proof boot, see --plan)"
 }

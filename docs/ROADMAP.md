@@ -63,3 +63,18 @@ Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.
       --check/--plan/--modules/--verify-dir, 23 fixture tests
       (2026-12-29; gate only, no trimmed image built/shipped,
       flip needs baseline pin + Leaf/Geyser/plugin smoke + A/B)
+- [x] ARM-flags inject gate hardened (2026-12-29): recipe
+      pre-scan now rejects -march armv8.1+/armv9/native,
+      +lse/+crypto/+sve-class extensions, UseLSE/UseSVE and
+      -mcpu in ANY recipe script before wiring any of them
+      (was: +crypto/armv9/native/+sve passed, earlier scripts
+      wired before a later failure); scripts/test-arm-flags.sh
+      18 fixture checks, CI gate step runs it. Baseline still
+      exactly -moutline-atomics, nothing new shipped.
+- [x] Gate interaction audit (2026-12-29): AppCDS verify now
+      checks fingerprint vs actual lib/modules (jlink trim /
+      rebuild stales archive, was silently passing);
+      scripts/test-gates-integration.sh proves default-off =
+      stock for native+AppCDS+jlink together (42 checks);
+      CI runs all gate checks/tests pre-build + verify-dir
+      on artifact. Still all off, nothing shipped.

@@ -59,6 +59,10 @@ tooling a headless phone server cannot use.
    (BufferedImage, JDBC, TLS/EC); size/cold-boot/idle-RSS A/B
    vs stock. No gain claim without the A/B numbers.
 5. Flip `PATATAS_JLINK_TRIM=on` + pins in the same change.
-   CI wiring (`--check` + tests pre-build, `--verify-dir` on
-   the artifact) lands with that change, not before: while
-   off there is no trimmed artifact to verify.
+   CI wiring landed earlier (audit 2026-12-29): `--check` +
+   tests pre-build, `--verify-dir` on the artifact (off =
+   BASELINE logged, never claimed trimmed). Trimming changes
+   `lib/modules`, so it also stales any AppCDS archive
+   trained on the stock image — train CDS only after the
+   final image is decided (`docs/APPCDS.md`,
+   `scripts/test-gates-integration.sh`).

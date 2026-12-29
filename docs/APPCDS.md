@@ -66,6 +66,25 @@ which side owns the archive and delete the other path.
 
 Tests: `scripts/test-appcds.sh` (fixtures in mktemp; the
 "valid" fixture is a blob + manifest, not a real archive).
-CI wiring (`--check` + tests before build, `--verify-dir` on
-the artifact) is a separate change once an archive exists to
-verify; not added while the state is honestly ABSENT.
+
+## Gate interaction audit (2026-12-29)
+
+Ordering rule: **final image first, then train.** A jlink
+trim (0006) or any JRE rebuild changes `lib/modules`, which
+changes the fingerprint and stales an archive trained before
+it; `strip-runtime.sh` does not touch `lib/modules`, and
+native-compression staging (`lib/patatas-native/`) does not
+affect the archive. `--verify-dir` now checks the manifest
+fingerprint against the **actual** `lib/modules` in the dir
+when present — before this, manifest+config agreeing with
+each other passed even when both were stale for the shipped
+image (JVM would silently ignore the archive under
+`-Xshare:auto`). Archive-only staging still passes but
+reports the fingerprint NOT checked against an image.
+`scripts/test-gates-integration.sh` encodes all of this plus
+default-off = stock for the three gates together, and CI
+(`build.yml`) now runs every gate's `--check` + tests
+pre-build and `--verify-dir` on the artifact (off =
+ABSENT/BASELINE logged, flipped-on-but-absent fails) —
+superseding the earlier deferral, same as native-compression
+was already wired while off.

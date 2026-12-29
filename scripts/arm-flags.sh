@@ -15,9 +15,14 @@
 #                           it via --with-extra-cflags/cxxflags).
 #                           Idempotent; fails loud if no such
 #                           script is found, if a dangerous
-#                           -march/+lse/UseLSE is already present
-#                           in a non-comment line, or if the
-#                           injection cannot be verified by grep.
+#                           -march bump/native, +lse/+crypto/
+#                           +sve-class extension, UseLSE/UseSVE
+#                           or -mcpu is already present in a
+#                           non-comment line of ANY recipe
+#                           script (pre-scan: nothing is wired
+#                           before every file passes), or if
+#                           the injection cannot be verified
+#                           by grep.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
@@ -48,14 +53,30 @@ inject() {
     echo "outline-atomics NOT wired, refusing to pretend." >&2
     return 1
   fi
+  # Dangerous = anything beyond the ARMv8.0 floor the baseline
+  # promises (docs/ARM-FLAGS.md): -march armv8.1+/armv9/native,
+  # optional-extension +flags (+crypto is optional on ARMv8.0
+  # cores; +sve/+fp16/+dotprod/+rcpc/+jscvt/+pauth/+mte/+bf16/
+  # +i8mm are v8.1+/v8.2+), forced HotSpot UseLSE/UseSVE, -mcpu.
+  # Deliberately NOT rejected: -march=armv8-a (the floor itself),
+  # +crc (still gated on a real cpuinfo capture before WE add
+  # it; a recipe already carrying it is a separate audit), and
+  # -mtune (scheduling only, emits no new ISA).
+  local dangerous='-march=(armv(8\.[1-9]|9)|native)|\+(lse|crypto|sve[0-9]*|fp16|dotprod|rcpc|jscvt|pauth|mte|bf16|i8mm)|Use(LSE|SVE)|-mcpu='
   local f
+  # Pre-scan every file before wiring any: a dangerous flag in
+  # the last script must not leave earlier scripts half-wired.
   for f in $files; do
     if grep -v '^[[:space:]]*#' "$f" \
-        | grep -qE -- '-march=armv8\.[1-9]|\+lse|UseLSE|-mcpu='; then
-      echo "FAIL $f already carries armv8.1+/+lse/UseLSE/-mcpu;" >&2
-      echo "that SIGILLs on Kirin 710 (ARMv8.0). Not building." >&2
+        | grep -qE -- "$dangerous"; then
+      echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2
+      echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
+      echo "UseLSE/UseSVE or -mcpu); that SIGILLs on Kirin 710" >&2
+      echo "(ARMv8.0). Nothing wired. Not building." >&2
       return 1
     fi
+  done
+  for f in $files; do
     if grep -qF -- "$flag" "$f"; then
       echo "OK already wired: $f"
       continue
