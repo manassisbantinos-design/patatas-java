@@ -46,6 +46,15 @@ check() {
   echo "OK baseline CFLAGS: $PATATAS_ARM_BASELINE_CFLAGS"
 }
 
+# Scan-copy normalization (never touches the real file): join
+# backslash line-continuations and drop quote characters, so
+# split spellings like -march=armv\<newline>8.2-a or the
+# quote-concatenation '-march=armv'8.2-a read as the flag they
+# build at runtime instead of slipping past the regex.
+normalize_scan() {
+  sed -e ':a' -e '/\\$/N' -e 's/\\\n//' -e 'ta' | tr -d "'\""
+}
+
 inject() {
   local dir="${1:?usage: arm-flags.sh --inject <recipe-dir>}"
   check >/dev/null
@@ -82,7 +91,7 @@ inject() {
   # the last script must not leave earlier scripts half-wired.
   all_sh="$(find "$dir" -type f -name '*.sh' | sort)"
   for f in $all_sh; do
-    if grep -v '^[[:space:]]*#' "$f" \
+    if grep -v '^[[:space:]]*#' "$f" | normalize_scan \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2
       echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
@@ -104,7 +113,7 @@ inject() {
     \( -name '*.diff' -o -name '*.patch' \) | sort)"
   for f in $patch_files; do
     if grep -E '^\+' "$f" | grep -vE '^\+\+\+' | sed 's/^+//' \
-        | grep -v '^[[:space:]]*#' \
+        | grep -v '^[[:space:]]*#' | normalize_scan \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f adds a beyond-ARMv8.0 flag in a patch line" >&2
       echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
@@ -129,7 +138,7 @@ inject() {
     if sed -e 's/[[:space:]]#.*$//' \
            -e 's/^[[:space:]]*#.*$//' \
            -e 's/\(^\|[[:space:]]\)dnl\([[:space:]]\|$\).*/\1/' \
-           "$f" \
+           "$f" | normalize_scan \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2
       echo "(-march bump/native, +lse/+crypto/+sve-class," >&2

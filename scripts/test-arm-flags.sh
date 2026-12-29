@@ -190,6 +190,26 @@ bash $ARM --inject "$TMP/make-safe" >"$TMP/out" 2>&1 \
   && ok "safe Makefile/.m4 (comment+dnl mentions, armv8-a) does not block" \
   || bad "safe Makefile/.m4 blocked"
 
+# --- Split spellings: continuation + quote concatenation -----
+# -march=armv\<newline>8.2-a and '-march=armv'8.2-a build the
+# same flag at runtime; the scan copy is normalized (continuations
+# joined, quotes dropped) so both must block, while a split
+# armv8-a floor spelling must not.
+mkdir -p "$TMP/cont-danger"
+printf '#!/bin/sh\nCFLAGS="-march=armv\\\n8.2-a"\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/cont-danger/recipe.sh"
+bash $ARM --inject "$TMP/cont-danger" >"$TMP/out" 2>&1 \
+  && bad "continuation-split armv8.2 rejected" \
+  || ok "continuation-split -march=armv8.2 rejected"
+danger_case quoteconcat "CFLAGS='-march=armv'8.2-a"
+mkdir -p "$TMP/cont-safe"
+printf '#!/bin/sh\nCFLAGS="-march=armv\\\n8-a -O2"\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/cont-safe/recipe.sh"
+bash $ARM --inject "$TMP/cont-safe" >"$TMP/out" 2>&1 \
+  && grep -q 'moutline-atomics' "$TMP/cont-safe/recipe.sh" \
+  && ok "continuation-split armv8-a floor does not block" \
+  || bad "continuation-split armv8-a blocked"
+
 # --- Pre-scan atomicity: safe first, dangerous later ---------
 mkdir -p "$TMP/mixed"
 printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
