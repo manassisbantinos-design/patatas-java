@@ -194,6 +194,15 @@ verify_dir() {
   esac
   local manifest="$found.manifest" line
   [ -f "$manifest" ] || { echo "FAIL manifest missing: $manifest (archive without provenance is not shippable)" >&2; return 1; }
+  # Duplicate keys are ambiguous provenance: grep -qx would pass if
+  # ANY copy matches the pin while head -1 (fingerprint check) reads
+  # another. Reject any repeated key= line outright.
+  local dup_key
+  dup_key="$(sed -n 's/^\([A-Za-z0-9_]*\)=.*/\1/p' "$manifest" | sort | uniq -d | head -1)"
+  if [ -n "$dup_key" ]; then
+    echo "FAIL manifest $manifest has duplicate key: $dup_key (ambiguous provenance)" >&2
+    return 1
+  fi
   for line in "xshare=auto"; do
     grep -qx "$line" "$manifest" || { echo "FAIL manifest $manifest lacks exact line: $line" >&2; return 1; }
   done

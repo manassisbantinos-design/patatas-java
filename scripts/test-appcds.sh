@@ -104,6 +104,11 @@ expect "manifest xshare=on fails"                1 "$ON" --verify-dir "$GOOD" --
 sed -i "s/^xshare=.*/xshare=auto/" "$GOOD/patatas-leaf.jsa.manifest"
 cp "$GOOD/patatas-leaf.jsa" "$GOOD/sub/patatas-leaf.jsa"
 expect "duplicate archive fails"                 1 "$ON" --verify-dir "$GOOD" --require
+rm "$GOOD/sub/patatas-leaf.jsa"
+# Duplicate manifest key: one copy matches the pin, the other does
+# not -- ambiguous provenance must fail, not pass on the good copy.
+printf 'jar_sha256=%s\n' "$(printf 'c%.0s' $(seq 64))" >> "$GOOD/patatas-leaf.jsa.manifest"
+expect "duplicate manifest key fails"            1 "$ON" --verify-dir "$GOOD" --require
 
 echo "---"
 echo "test-appcds: $PASS passed, $FAIL failed"
