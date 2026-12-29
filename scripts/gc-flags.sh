@@ -76,6 +76,7 @@ case "$PRESET" in
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
+      "-Dfile.encoding=UTF-8"
     ) ;;
   g1-compact)
     REQUIRED="-XX:+UseCompactObjectHeaders"
@@ -87,6 +88,7 @@ case "$PRESET" in
       "-XX:+UseCompactObjectHeaders"
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
+      "-Dfile.encoding=UTF-8"
     ) ;;
   zgc)
     # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
@@ -96,6 +98,7 @@ case "$PRESET" in
       "-XX:+UseZGC"
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
+      "-Dfile.encoding=UTF-8"
     ) ;;
   *)
     echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;

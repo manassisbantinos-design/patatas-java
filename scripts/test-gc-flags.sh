@@ -35,6 +35,7 @@ out="$(bash "$DIR/gc-flags.sh" --java "$TMP/java" --preset g1 2>/dev/null)"
 check "clean emits UseG1GC" grep -q "UseG1GC" <<<"$out"
 check "clean emits dedup" grep -q "UseStringDeduplication" <<<"$out"
 check "clean emits ExitOnOOM" grep -q "ExitOnOutOfMemoryError" <<<"$out"
+check "clean emits UTF-8 encoding" grep -q "file.encoding=UTF-8" <<<"$out"
 check "no heap dump flag" bash -c "! grep -q HeapDump <<<\"$out\""
 
 # Optional flag rejected solo: preset still emitted without it.
