@@ -19,10 +19,12 @@
 #                           +sve-class extension, UseLSE/UseSVE
 #                           or -mcpu is already present in a
 #                           non-comment line of ANY recipe
-#                           script, or in an added line of any
-#                           *.diff/*.patch under the recipe dir
-#                           (pre-scan: nothing is wired before
-#                           every file passes), or if
+#                           script, in an added line of any
+#                           *.diff/*.patch, or in a non-comment
+#                           line of any Makefile*/*.mk/*.m4
+#                           under the recipe dir (pre-scan:
+#                           nothing is wired before every file
+#                           passes), or if
 #                           the injection cannot be verified
 #                           by grep.
 set -euo pipefail
@@ -101,6 +103,31 @@ inject() {
         | grep -v '^[[:space:]]*#' \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f adds a beyond-ARMv8.0 flag in a patch line" >&2
+      echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
+      echo "UseLSE/UseSVE or -mcpu); that SIGILLs on Kirin 710" >&2
+      echo "(ARMv8.0). Nothing wired. Not building." >&2
+      return 1
+    fi
+  done
+  # Same pre-scan for build files shipped directly in the
+  # recipe dir: a Makefile/*.mk/*.m4 can set CFLAGS (or an m4
+  # macro expanding into configure flags) with a dangerous
+  # flag without any script or patch mentioning it. Comments:
+  # make/m4 '#' (full-line or trailing) and m4 'dnl' to end of
+  # line are stripped first, so documenting the ban does not
+  # block; anything before the comment still counts.
+  local make_files
+  make_files="$(find "$dir" -type f \
+    \( -name 'Makefile*' -o -name 'makefile*' \
+       -o -name 'GNUmakefile*' -o -name '*.mk' \
+       -o -name '*.gmk' -o -name '*.m4' \) | sort)"
+  for f in $make_files; do
+    if sed -e 's/[[:space:]]#.*$//' \
+           -e 's/^[[:space:]]*#.*$//' \
+           -e 's/\(^\|[[:space:]]\)dnl\([[:space:]]\|$\).*/\1/' \
+           "$f" \
+        | grep -qE -- "$dangerous"; then
+      echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2
       echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
       echo "UseLSE/UseSVE or -mcpu); that SIGILLs on Kirin 710" >&2
       echo "(ARMv8.0). Nothing wired. Not building." >&2

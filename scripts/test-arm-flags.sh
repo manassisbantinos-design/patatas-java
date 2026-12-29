@@ -150,6 +150,43 @@ bash $ARM --inject "$TMP/patch-removes" >"$TMP/out" 2>&1 \
   && ok "patch removing dangerous flag (comment mention) does not block" \
   || bad "patch removing dangerous flag blocked"
 
+# --- Dangerous flag in a direct Makefile/*.mk/*.m4 ----------
+# Regression (2026-12-29): pre-scan covered *.sh + patch added
+# lines only, so a Makefile/*.mk/*.m4 shipped in the recipe dir
+# setting CFLAGS="-march=armv8.2-a+lse" was wired and reported
+# OK. Each shape must block (configure script untouched);
+# comment/dnl mentions and the armv8-a floor must not block.
+make_danger() { # <label> <relpath> <line>
+  local dir="$TMP/make-$1"
+  mkdir -p "$dir/$(dirname "$2")"
+  printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+    > "$dir/build.sh"
+  printf '%s\n' "$3" > "$dir/$2"
+  cp "$dir/build.sh" "$dir/before.sh"
+  if bash $ARM --inject "$dir" >"$TMP/out" 2>&1; then
+    bad "dangerous $2 rejected (inject succeeded)"
+  elif cmp -s "$dir/build.sh" "$dir/before.sh"; then
+    ok "dangerous $2 rejected, configure script untouched"
+  else
+    bad "dangerous $2 rejected but configure script modified"
+  fi
+}
+make_danger makefile  Makefile        'CFLAGS += -march=armv8.2-a+lse'
+make_danger mk        sub/flags.mk    'CFLAGS += -march=armv8-a+crypto'
+make_danger m4        make/flags.m4   'EXTRA_CFLAGS="-mcpu=cortex-a73"'
+make_danger gnumake   GNUmakefile     'JAVA_OPTS = -XX:+UseLSE'
+mkdir -p "$TMP/make-safe"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/make-safe/build.sh"
+printf '# never add -march=armv8.2-a or +crypto\nCFLAGS += -march=armv8-a -O2 # floor only, no +lse\n' \
+  > "$TMP/make-safe/Makefile"
+printf 'dnl never add -march=native or UseSVE here\nEXTRA_CFLAGS="-march=armv8-a" dnl no +sve\n' \
+  > "$TMP/make-safe/flags.m4"
+bash $ARM --inject "$TMP/make-safe" >"$TMP/out" 2>&1 \
+  && grep -q 'moutline-atomics' "$TMP/make-safe/build.sh" \
+  && ok "safe Makefile/.m4 (comment+dnl mentions, armv8-a) does not block" \
+  || bad "safe Makefile/.m4 blocked"
+
 # --- Pre-scan atomicity: safe first, dangerous later ---------
 mkdir -p "$TMP/mixed"
 printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
