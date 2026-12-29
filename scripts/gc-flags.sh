@@ -54,8 +54,15 @@ esac
 
 # Candidate flags per preset. Order matters only for readability;
 # heap sizing (-Xms/-Xmx) is the app's choice and not emitted here.
+# REQUIRED is the preset-defining flag: if this build rejects it,
+# fail instead of silently emitting a different preset under this
+# name (e.g. g1-compact on Java 21, where compact object headers
+# do not exist, would otherwise run as plain g1 and poison an A/B;
+# the app gates COH on javaVersion >= 25 for the same reason).
+# Non-defining rejections stay non-fatal notes.
 case "$PRESET" in
   g1)
+    REQUIRED="-XX:+UseG1GC"
     CANDIDATES=(
       "-XX:+UseG1GC"
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
@@ -64,6 +71,7 @@ case "$PRESET" in
       "-Djava.awt.headless=true"
     ) ;;
   g1-compact)
+    REQUIRED="-XX:+UseCompactObjectHeaders"
     CANDIDATES=(
       "-XX:+UseG1GC"
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
@@ -75,6 +83,7 @@ case "$PRESET" in
   zgc)
     # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
     # 4 GB phone. Included so the comparison is one command away.
+    REQUIRED="-XX:+UseZGC"
     CANDIDATES=(
       "-XX:+UseZGC"
       "-Djava.awt.headless=true"
@@ -95,9 +104,11 @@ echo "preset: $PRESET (pause-ms=$PAUSE_MS)" >&2
 
 ACCEPTED=()
 REJECTED=0
+REQUIRED_OK=0
 for flag in "${CANDIDATES[@]}"; do
   out="$("$JAVA" "$flag" -version 2>&1)" && rc=0 || rc=$?
   if [ "$rc" -eq 0 ]; then
+    if [ "$flag" = "$REQUIRED" ]; then REQUIRED_OK=1; fi
     ACCEPTED+=("$flag")
     echo "OK      $flag" >&2
     # Surface deprecation warnings instead of hiding them.
@@ -118,6 +129,11 @@ if [ "${#ACCEPTED[@]}" -gt 0 ]; then
     echo "FAIL    combined preset does not start" >&2
     exit 1
   fi
+fi
+
+if [ "$REQUIRED_OK" -ne 1 ]; then
+  echo "FAIL    preset $PRESET unavailable on this build ($REQUIRED rejected); emitting nothing" >&2
+  exit 1
 fi
 
 if [ "$CHECK_ONLY" -eq 0 ]; then

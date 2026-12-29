@@ -128,12 +128,14 @@ public class TickSim {
     Entity[] live = new Entity[liveCount];
     for (int i = 0; i < liveCount; i++) live[i] = new Entity(i);
     List<Long> tickNs = new ArrayList<>();
-    long deadline = System.nanoTime() + seconds * 1_000_000_000L;
     long checksum = 0; int tick = 0;
-    // Warmup 1s (JIT + first GCs) not measured.
+    // Warmup 1s (JIT + first GCs) not measured. Deadline starts
+    // AFTER warmup: setting it before would shrink the measured
+    // window to seconds-1 while tps divides by seconds.
     long warmEnd = System.nanoTime() + 1_000_000_000L;
     while (System.nanoTime() < warmEnd) checksum += doTick(live, tick++);
     tick = 0;
+    long deadline = System.nanoTime() + seconds * 1_000_000_000L;
     while (System.nanoTime() < deadline) {
       long t0 = System.nanoTime();
       checksum += doTick(live, tick++);

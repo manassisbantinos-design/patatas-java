@@ -6,13 +6,31 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source config/versions.env
-JAVA_VERSION="${1:-25}"
-if [ "${2:-}" = "--dry-run" ] || [ "${1:-}" = "--dry-run" ]; then
+# shellcheck disable=SC1091
+source config/arm-flags.env
+# Fail closed before any build step if baseline flags ever grow
+# past the Kirin-710-safe allowlist (docs/LSE-ARMV82-AUDIT.md).
+./scripts/arm-flags.sh --check >/dev/null
+JAVA_VERSION=25
+DRY_RUN=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    *)
+      case " $JAVA_VERSIONS " in
+        *" $arg "*) JAVA_VERSION="$arg" ;;
+        *) echo "usage: build.sh [${JAVA_VERSIONS// /|}] [--dry-run]" >&2; exit 2 ;;
+      esac
+      ;;
+  esac
+done
+if [ "$DRY_RUN" -eq 1 ]; then
   echo "DRY RUN Patatas Java $JAVA_VERSION target=$TARGET vendor=$VENDOR"
   echo "1 fetch upstream $UPSTREAM_BRANCH@$UPSTREAM_COMMIT"
   echo "2 verify NDK ($NDK_VERSION) + boot JDK $JAVA_VERSION on x86_64 host"
   echo "3 apply patches/*.patch in order"
   echo "4 upstream configure/make images (headless, server VM)"
+  echo "  baseline CFLAGS: $PATATAS_ARM_BASELINE_CFLAGS (outline-atomics, Kirin710-safe; CI injects via scripts/arm-flags.sh --inject)"
   echo "5 strip runtime (scripts/strip-runtime.sh), package tar.xz + sha256"
   exit 0
 fi

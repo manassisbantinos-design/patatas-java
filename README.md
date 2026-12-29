@@ -1,11 +1,17 @@
 # Patatas Java — own native Android ARM64 Java runtime
 
-Status as of 2026-12-26 17:44 EET: **not proven usable/stable,
-no proven gain.**
-Head `17e0693ce88d`; CI #25 green (completed 2026-12-26
-15:45:43Z, artifacts live until 2027-03-26). CI #24 green at
-`cbdcf5a` before that; CI #21–#25 consecutive success.
-Paired Patatas Leaf head `b8e62a5d2781` has CI #38 in_progress;
+Status as of 2026-12-26 22:44 EET: **not proven usable/stable,
+no proven gain (~65% usable / ~35% stable estimate, unchanged).**
+CI #26 green at `d8f765e5508c` (docs commit; JRE + log artifacts
+live); CI #25 green at `17e0693ce88d` before that (completed
+2026-12-26 15:45:43Z, artifacts live until 2027-03-26).
+CI #24 green at `cbdcf5a` before that; CI #21–#26 consecutive success.
+Further fixes staged locally, unpushed (incl. the 2026-12-26
+21:44 batch), are not in CI #26 and are CI/phone-unverified.
+License blocker: only `LICENSE-NOTE.md`, no NOTICE/full
+GPL-2.0+CE text yet — Manassis must choose the licence for our
+scripts/docs (plus copyright holder/year) before any publish.
+Paired Patatas Leaf head `b8e62a5d2781` has CI #38 green;
 CI #37 green at `313bfbe4a74a` before that.
 Nothing published, PatatasMC app unchanged (0.3.3 staged,
 phone-unverified).

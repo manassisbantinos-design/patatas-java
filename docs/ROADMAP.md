@@ -21,10 +21,12 @@
       on-device validation procedure (docs/ARM-FLAGS.md)
 - [x] Concrete patch queue 0001–0009 with target tree, acceptance
       test, risk (patches/README.md; no patch files yet)
-- [ ] Manassis approves GitHub repo creation + push (blocker)
-- [ ] Manual CI dispatch: reproduce unmodified JRE25 aarch64 build
-- [ ] Record exact NDK rNN + boot JDK from CI output into
-      config/versions.env
+- [x] GitHub repo manassisbantinos-design/patatas-java + pushes
+- [x] CI reproduce unmodified JRE25 aarch64: #15 green 24m08s,
+      #18 green 26m13s, artifact 36.6 MB (GitHub-only)
+- [ ] Download artifact (browser) -> phone-prep/verify gate PASS
+- [ ] Record exact NDK rNN + boot JDK from CI log into
+      config/versions.env (workflow comment: r28, confirm first)
 - [ ] Phone test unmodified runtime in PatatasMC (Leaf Done/TPS/RSS
       vs docs/BENCHMARK.md baseline: Done 81.9s, TPS 20.0, 335MB)
 - [ ] Strip server-only runtime on the real image, measure
@@ -49,3 +51,15 @@ Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.
       (docs/PATCH-CHERRYPICK-QUEUE.md, 2026-12-25; plan only)
 - [ ] After green baseline + phone test: C5/C1 cherry-picks, one
       per CI build, keep only A/B wins
+- [x] Phone prep pack: scripts/phone-prep.sh (artifact zip/tar/dir
+      -> verify gate + app-required files -> app-compatible
+      patatas-jre25-android-arm64.tar.xz + sha256 + marker) +
+      docs/PHONE-PREP.md swap/rollback/A-B vs baseline
+      (2026-12-25; negative-control tested x86/glibc FAIL,
+      real artifact download + phone swap still pending)
+- [x] jlink module-trim gate (0006): config/jlink-trim.env
+      default off, generous java.se+jdk.* list, forbidden
+      tooling modules, scripts/jlink-trim.sh
+      --check/--plan/--modules/--verify-dir, 23 fixture tests
+      (2026-12-29; gate only, no trimmed image built/shipped,
+      flip needs baseline pin + Leaf/Geyser/plugin smoke + A/B)

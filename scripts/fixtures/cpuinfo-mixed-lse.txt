@@ -1,0 +1,6 @@
+processor	: 0
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid
+CPU architecture: 8
+processor	: 4
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid
+CPU architecture: 8

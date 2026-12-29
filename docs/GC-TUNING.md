@@ -15,8 +15,8 @@ the validation procedure in ARM-FLAGS.md on the shipped build.
 | `-XX:MaxGCPauseMillis=50/100/200` A/B | Tick budget 50 ms; too low = more GC CPU | Pick by MSPT p95, not average TPS |
 | `-XX:+UseStringDeduplication` | Duplicate strings in NBT/names | CPU trade, G1 only |
 | `-XX:G1PeriodicGCInterval=120000` (already in app) | Return idle heap to Android | Watch wakeups/battery |
-| `-XX:+UseCompactObjectHeaders` | Smaller headers = less heap | Gate on JDK 25 build support check |
-| `-Xms=-Xmx` sized by app | No heap resize pauses | Size is user/app choice |
+| `-XX:+UseCompactObjectHeaders` | Smaller headers = less heap | JDK 25+ only (absent 21, experimental 24); app gates javaVersion >= 25, Android ARM build still to verify |
+| `-Xms` low / `-Xmx` slider (app); `-Xms=-Xmx` in A/B scripts only | App avoids forcing max heap resident (Android LMK); A/B fixes heap for comparability | Size is user/app choice |
 | ZGC (`-XX:+UseZGC`) A/B only | Sub-ms pauses in theory | Higher CPU/RAM overhead; on 4 GB phone likely loses to G1 — measure, don't assume. Honor server ZGC test was boot-unverified |
 | Shenandoah | Not in stock OpenJDK Android builds | Skip unless build proves otherwise |
 
@@ -26,6 +26,9 @@ the validation procedure in ARM-FLAGS.md on the shipped build.
 [--pause-ms 50|100|200]` probes each candidate flag with
 `java <flag> -version`, then the combined set, and prints only
 flags that start on that exact build (rejections on stderr).
+If the preset-defining flag is rejected (UseG1GC / COH for
+g1-compact / UseZGC) it exits non-zero and emits nothing, so
+an A/B never runs plain G1 mislabelled as g1-compact on Java 21.
 Feed the output to `scripts/benchmark-jre.sh ... -- <flags>` for
 the A/B below. Validating startup is not evidence of gain.
 

@@ -36,10 +36,10 @@ worked around. Record the output in docs/BENCHMARK.md when first run.
 | `-XX:+UseG1GC` | Server GC; already the default for heaps ≥ ~1 GB class machines, set explicitly so small-heap runs don't fall back to Serial | Real flag; default-on is build/heap dependent — verify step 1 |
 | `-XX:MaxGCPauseMillis=100` | Phone tick budget is 50 ms; 100 is a starting point to benchmark, not a proven optimum | Real flag; value UNVERIFIED, benchmark 50/100/200 |
 | `-XX:+UseStringDeduplication` | G1-only; Minecraft holds many duplicate strings (names, NBT keys); trades CPU for heap | Real flag (requires G1); gain UNVERIFIED on Leaf |
-| `-Xms` = `-Xmx` (app sets size) | Avoid heap resize pauses; benchmark script already does this | Standard; size is an app/user choice, not baked in |
+| `-Xms` low, `-Xmx` = app slider (app sets size) | App deliberately starts Xms low (ram/4, capped) so Android is not forced to keep max heap resident; benchmark scripts use `-Xms`=`-Xmx` only for controlled A/B | Standard; size is an app/user choice, not baked in |
 | `-XX:+AlwaysPreTouch` | Touch heap pages at startup: faster first minutes, slower boot, higher early RSS. A/B it, don't assume | Real flag; tradeoff UNVERIFIED |
-| `-XX:+UseCompressedOops` `-XX:+UseCompressedClassPointers` | 32-bit oops/class pointers under 32 GB heap; expected default-on | Real flags; verify defaults, probably no change needed |
-| `-XX:+UseCompactObjectHeaders` | Smaller object headers = less heap. Experimental in JDK 24 (JEP 450, needs `-XX:+UnlockExperimentalVMOptions` there); production status in the exact 25 build must be checked, not assumed | UNVERIFIED for our build; gate on step 1/2, ship only if it starts clean |
+| `-XX:+UseCompressedOops`; `-XX:+UseCompressedClassPointers` only below JDK 25 | 32-bit oops/class pointers under 32 GB heap; expected default-on. On 25 CCP is deprecated (warning every boot, verified Temurin 25) and implied — app passes it only when javaVersion < 25 | Real flags; verify defaults, keep the version gate |
+| `-XX:+UseCompactObjectHeaders` (JDK 25+ only) | Smaller object headers = less heap. Absent on 21 (unrecognized = boot abort), experimental in 24 (JEP 450, needs `-XX:+UnlockExperimentalVMOptions`), product flag default-off in 25 (verified Temurin 25 x86_64). App gates on javaVersion >= 25; `gc-flags.sh` g1-compact now fails rather than silently emitting plain G1 when COH is rejected | UNVERIFIED on the Android ARM64 build; gate on step 1/2 there |
 | `-Djava.awt.headless=true` | Server-only; avoids AWT display probing | Standard system property; app may already set it |
 
 Deliberately not proposed: `-XX:TieredStopAtLevel=1` (fast boot,
@@ -50,13 +50,36 @@ permanently slower server — wrong trade for a long-running Leaf),
 
 ## Compiler flags (build time, NDK clang)
 
-Baseline proposal, passed via OpenJDK configure extra C/C++ flags in
-the recipe patch (patches/README.md 0005), not by editing generated
-files:
+Baseline proposal:
 
 ```
--march=armv8-a+crc
+-march=armv8-a+crc -moutline-atomics
 ```
+
+Wired since 2026-12-29: `-moutline-atomics` only, via
+`config/arm-flags.env` + `scripts/arm-flags.sh` (sourced/checked by
+`scripts/build.sh`; CI injects it into the pinned recipe script
+that passes `--with-extra-cflags` to configure, grep-verified, and
+fails loud if the recipe shape changes). `-march=armv8-a+crc` is
+NOT wired yet: `+crc` still needs a real Honor 8X cpuinfo capture
+(the fixture is representative, not a capture), so the recipe
+default target arch is untouched. CI also reports (warn-only)
+whether `__aarch64_cas*`/`ldadd*` outline helpers are present in
+the built `libjvm.so`; absence would still be Kirin-710-safe
+(plain ldxr/stxr), just without native LSE benefit — not yet
+observed, no CI run with the wiring at time of writing.
+
+- `-moutline-atomics` (added 2026-12-28, see
+  `docs/LSE-ARMV82-AUDIT.md`): native C++ atomics dispatch at
+  runtime between LSE (ARMv8.1+) and ldxr/stxr, one binary for
+  all phones. HotSpot JIT code already gets LSE via runtime
+  `UseLSE` detection from `HWCAP_ATOMICS` — never force
+  `-XX:+UseLSE` (crash risk on ARMv8.0, e.g. Kirin 710), and
+  never bake `-march=armv8.2-a`/`+lse` into the single artifact:
+  the compiler may emit those instructions anywhere in libjvm,
+  SIGILL on ARMv8.0 phones including the Honor 8X test device.
+  Verify the pinned NDK clang actually emits outline-atomics
+  helpers in the baseline build; do not assume the default.
 
 - `armv8-a` is the safe floor: Cortex-A53/A73 (Kirin 710 class) and
   everything newer implement it; ASIMD/NEON included by definition.
@@ -71,9 +94,12 @@ files:
   compiler flag is not needed for JIT crypto speed.
 - `-mtune=` left at generic: big.LITTLE mixes (A73+A53) make a single
   tune target a guess; benchmark before choosing.
-- Optional later build: `armv8.2-a` variant for newer phones, only
-  if benchmarks show a real gain and the app can pick per-device.
-  One baseline build first.
+- Optional later build: LSE/v8.1+ variant artifact for newer
+  phones, only if benchmarks show a real gain (gate in
+  `docs/LSE-ARMV82-AUDIT.md`: ≥2% MSPT or ≥5% native benchmark,
+  per-device selection by cpuinfo `atomics`, baseline fallback).
+  LSE is ARMv8.1, not v8.2; name exact extensions, not blanket
+  `armv8.2-a`. One baseline build first.
 
 Expected gain from all of the above vs stock Android OpenJDK:
 mainly size/start/RAM; TPS +0–15% is an estimate, not a measurement.
