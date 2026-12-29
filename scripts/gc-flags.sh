@@ -72,6 +72,9 @@ esac
 # reserves 240m native for JIT code; 128m is ample for a Paper
 # server and caps native RAM on a 4GB phone (A/B gate: if JIT
 # compilation stops, raise it). Probed like every candidate.
+# ParallelRefProcEnabled explicit in G1 presets: default-on in
+# HotSpot, but a stray JAVA_TOOL_OPTIONS -XX:-ParallelRefProcEnabled
+# would silently serialise reference processing (later flag wins).
 # -Djdk.nio.maxCachedBufferSize=262144 in every preset (same as
 # the app launch flags): caps per-thread cached direct buffers
 # (Netty/file IO) so they cannot quietly hold phone RAM.
@@ -82,6 +85,7 @@ case "$PRESET" in
       "-XX:+UseG1GC"
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
       "-XX:+UseStringDeduplication"
+      "-XX:+ParallelRefProcEnabled"
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
@@ -96,6 +100,7 @@ case "$PRESET" in
       "-XX:+UseG1GC"
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
       "-XX:+UseStringDeduplication"
+      "-XX:+ParallelRefProcEnabled"
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+UseCompactObjectHeaders"
       "-XX:+ExitOnOutOfMemoryError"

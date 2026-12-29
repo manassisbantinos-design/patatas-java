@@ -39,6 +39,7 @@ check "clean emits UTF-8 encoding" grep -q "file.encoding=UTF-8" <<<"$out"
 check "clean emits cached-buffer cap" grep -q "maxCachedBufferSize=262144" <<<"$out"
 check "clean emits NMT off" grep -q "NativeMemoryTracking=off" <<<"$out"
 check "clean emits code-cache cap" grep -q "ReservedCodeCacheSize=128m" <<<"$out"
+check "clean emits parallel ref proc" grep -q "ParallelRefProcEnabled" <<<"$out"
 check "no heap dump flag" bash -c "! grep -q HeapDump <<<\"$out\""
 
 # Optional flag rejected solo: preset still emitted without it.
