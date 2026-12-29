@@ -66,7 +66,11 @@ inject() {
   # +crc (still gated on a real cpuinfo capture before WE add
   # it; a recipe already carrying it is a separate audit), and
   # -mtune (scheduling only, emits no new ISA).
-  local dangerous='-march=(armv(8\.[1-9]|9)|native)|\+(lse|crypto|sve[0-9]*|fp16|dotprod|rcpc|jscvt|pauth|mte|bf16|i8mm)|Use(LSE|SVE)|-mcpu='
+  # Variable expansion in flag context is unresolvable by text
+  # scan (ARCH=8.2; -march=armv$ARCH-a, +$EXT): fail closed on
+  # -march/-mcpu/extension carrying a $ or make $(...) instead
+  # of calling it safe. Plain -march=armv8-a stays allowed.
+  local dangerous='-march=(armv(8\.[1-9]|9)|native)|\+(lse|crypto|sve[0-9]*|fp16|dotprod|rcpc|jscvt|pauth|mte|bf16|i8mm)|Use(LSE|SVE)|-mcpu=|-(march|mcpu)=[^[:space:]"'"'"']*\$|\+(\$|\$\()'
   local f all_sh
   # Pre-scan EVERY *.sh under the recipe dir, not only the
   # configure-bearing scripts wired below: a helper/global

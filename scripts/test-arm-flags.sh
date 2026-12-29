@@ -80,6 +80,9 @@ danger_case fp16     'CFLAGS="-march=armv8-a+fp16"'
 danger_case uselSe  'JAVA_OPTS="-XX:+UseLSE"'
 danger_case usesve   'JAVA_OPTS="-XX:+UseSVE"'
 danger_case mcpu     'CFLAGS="-mcpu=cortex-a73"'
+danger_case vararch  'ARCH=8.2; CFLAGS="-march=armv$ARCH-a"'
+danger_case varext   'EXT=lse; CFLAGS="-march=armv8-a+$EXT"'
+danger_case varmcpu  'CFLAGS="-mcpu=$CPU"'
 
 # --- Dangerous flag in a NON-configure helper script --------
 # Regression (2026-12-29): pre-scan used to cover only scripts
