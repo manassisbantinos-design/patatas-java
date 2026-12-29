@@ -75,6 +75,8 @@ esac
 # ParallelRefProcEnabled explicit in G1 presets: default-on in
 # HotSpot, but a stray JAVA_TOOL_OPTIONS -XX:-ParallelRefProcEnabled
 # would silently serialise reference processing (later flag wins).
+# UseCondCardMark in G1 presets (same as app launch flags):
+# conditional card marking cuts G1 card-table work on larger heaps.
 # -Djdk.nio.maxCachedBufferSize=262144 in every preset (same as
 # the app launch flags): caps per-thread cached direct buffers
 # (Netty/file IO) so they cannot quietly hold phone RAM.
@@ -86,6 +88,7 @@ case "$PRESET" in
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
       "-XX:+UseStringDeduplication"
       "-XX:+ParallelRefProcEnabled"
+      "-XX:+UseCondCardMark"
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
@@ -101,6 +104,7 @@ case "$PRESET" in
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
       "-XX:+UseStringDeduplication"
       "-XX:+ParallelRefProcEnabled"
+      "-XX:+UseCondCardMark"
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+UseCompactObjectHeaders"
       "-XX:+ExitOnOutOfMemoryError"

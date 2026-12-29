@@ -40,6 +40,7 @@ check "clean emits cached-buffer cap" grep -q "maxCachedBufferSize=262144" <<<"$
 check "clean emits NMT off" grep -q "NativeMemoryTracking=off" <<<"$out"
 check "clean emits code-cache cap" grep -q "ReservedCodeCacheSize=128m" <<<"$out"
 check "clean emits parallel ref proc" grep -q "ParallelRefProcEnabled" <<<"$out"
+check "clean emits cond card mark" grep -q "UseCondCardMark" <<<"$out"
 check "no heap dump flag" bash -c "! grep -q HeapDump <<<\"$out\""
 
 # Optional flag rejected solo: preset still emitted without it.
