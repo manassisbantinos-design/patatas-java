@@ -4,7 +4,7 @@
 #
 # Usage:
 #   gc-flags.sh --java <path-to-java> [--preset g1|g1-compact|zgc]
-#               [--pause-ms 50|100|200] [--check-only]
+#               [--pause-ms 50|100|200] [--gc-log <path>] [--check-only]
 #
 # Why: a flag that is real on one JDK build can be unrecognized,
 # deprecated or experimental-gated on another (e.g. compact object
@@ -29,6 +29,7 @@ JAVA=""
 PRESET="g1"
 PAUSE_MS="100"
 CHECK_ONLY=0
+GC_LOG=""
 
 usage() {
   sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
@@ -40,6 +41,7 @@ while [ $# -gt 0 ]; do
     --preset) PRESET="${2:?--preset needs a name}"; shift 2 ;;
     --pause-ms) PAUSE_MS="${2:?--pause-ms needs ms}"; shift 2 ;;
     --check-only) CHECK_ONLY=1; shift ;;
+    --gc-log) GC_LOG="${2:?--gc-log needs a path}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -98,6 +100,18 @@ case "$PRESET" in
   *)
     echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;
 esac
+
+# Optional bounded GC log: rotation caps phone storage use
+# (3 files x 5M); unbounded -Xlog filled storage on long runs.
+# Path must be a plain token: colon/comma/space would inject
+# extra -Xlog options, so reject instead of escaping.
+if [ -n "$GC_LOG" ]; then
+  case "$GC_LOG" in
+    *[!A-Za-z0-9/._-]*)
+      echo "--gc-log path has unsafe characters: $GC_LOG" >&2; exit 2 ;;
+  esac
+  CANDIDATES+=("-Xlog:gc:file=$GC_LOG:time,uptime:filecount=3,filesize=5M")
+fi
 
 echo "java: $JAVA" >&2
 VERSION_OUT="$("$JAVA" -version 2>&1)" || {

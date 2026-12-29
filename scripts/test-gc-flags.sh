@@ -60,5 +60,11 @@ rc=$?
 check "required rejected rc!=0" test "$rc" -ne 0
 check "required rejected emits nothing" test -z "$out"
 
+# Bounded GC log rotation emitted; unsafe path rejected (injection).
+out="$(bash "$DIR/gc-flags.sh" --java "$TMP/java" --preset g1 --gc-log /tmp/gc.log 2>/dev/null)"
+check "gc-log rotation" grep -q "filecount=3,filesize=5M" <<<"$out"
+bash "$DIR/gc-flags.sh" --java "$TMP/java" --gc-log '/tmp/gc.log:filecount=0' >/dev/null 2>&1
+check "gc-log unsafe path rejected" test "$?" -ne 0
+
 echo "gc-flags tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
