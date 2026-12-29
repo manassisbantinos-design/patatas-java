@@ -30,5 +30,9 @@ mkdir -p "$TMP/empty"
 [ $? -ne 0 ]; check "tree without bin/java rejected" $?
 (cd "$TMP/work" && bash "$ROOT/scripts/package.sh" "$TMP/nope" 0.1.0 >/dev/null 2>&1)
 [ $? -ne 0 ]; check "missing dir rejected" $?
+ls "$TMP"/work/out/*.part.* >/dev/null 2>&1; [ $? -ne 0 ]
+check "no .part left after successful package" $?
+(cd "$TMP/work/out" && sha256sum -c ./*.sha256 >/dev/null 2>&1)
+check "sha256 file verifies against final artifact name" $?
 echo "test-package: $PASS/$((PASS+FAIL)) PASS"
 [ "$FAIL" -eq 0 ]
