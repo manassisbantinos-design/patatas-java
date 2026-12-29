@@ -116,6 +116,13 @@ printf 'evil_key=1\n' >> "$GOOD/patatas-leaf.jsa.manifest"
 expect "unknown manifest key fails"              1 "$ON" --verify-dir "$GOOD" --require
 sed -i '$d' "$GOOD/patatas-leaf.jsa.manifest"
 expect "clean manifest passes again"             0 "$ON" --verify-dir "$GOOD" --require
+printf 'jar_sha256 =%s\n' "$JAR_SHA" >> "$GOOD/patatas-leaf.jsa.manifest"
+expect "malformed manifest line fails"           1 "$ON" --verify-dir "$GOOD" --require
+sed -i '$d' "$GOOD/patatas-leaf.jsa.manifest"
+printf 'compact_headers=maybe\n' >> "$GOOD/patatas-leaf.jsa.manifest"
+expect "duplicate+bad compact_headers fails"     1 "$ON" --verify-dir "$GOOD" --require
+sed -i '$d' "$GOOD/patatas-leaf.jsa.manifest"
+expect "manifest clean after malformed cases"    0 "$ON" --verify-dir "$GOOD" --require
 
 echo "---"
 echo "test-appcds: $PASS passed, $FAIL failed"

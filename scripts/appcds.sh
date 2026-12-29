@@ -213,6 +213,15 @@ verify_dir() {
     echo "FAIL manifest $manifest has unknown key: $bad_key (not in jar_sha256/jre_fingerprint/compact_headers/xshare)" >&2
     return 1
   fi
+  # Every non-empty line must be a well-formed known key=value with
+  # a sane value: junk lines ("jar_sha256 =...", comments, empty
+  # values) were silently ignored while off, then half-read later.
+  local bad_line
+  bad_line="$(grep -vE '^(jar_sha256|jre_fingerprint)=[0-9a-f]{64}$|^compact_headers=(on|off)$|^xshare=auto$' "$manifest" | head -1 || true)"
+  if [ -n "$bad_line" ]; then
+    echo "FAIL manifest $manifest has malformed line: $bad_line (want jar_sha256/jre_fingerprint 64-hex, compact_headers on|off, xshare=auto)" >&2
+    return 1
+  fi
   for line in "xshare=auto"; do
     grep -qx "$line" "$manifest" || { echo "FAIL manifest $manifest lacks exact line: $line" >&2; return 1; }
   done
