@@ -68,6 +68,10 @@ esac
 # Non-defining rejections stay non-fatal notes.
 # NativeMemoryTracking=off explicit: diagnostic overhead must not
 # sneak in via JAVA_TOOL_OPTIONS on the phone (later flag wins).
+# ReservedCodeCacheSize=128m in every preset: HotSpot default
+# reserves 240m native for JIT code; 128m is ample for a Paper
+# server and caps native RAM on a 4GB phone (A/B gate: if JIT
+# compilation stops, raise it). Probed like every candidate.
 # -Djdk.nio.maxCachedBufferSize=262144 in every preset (same as
 # the app launch flags): caps per-thread cached direct buffers
 # (Netty/file IO) so they cannot quietly hold phone RAM.
@@ -84,6 +88,7 @@ case "$PRESET" in
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
       "-XX:NativeMemoryTracking=off"
+      "-XX:ReservedCodeCacheSize=128m"
     ) ;;
   g1-compact)
     REQUIRED="-XX:+UseCompactObjectHeaders"
@@ -98,6 +103,7 @@ case "$PRESET" in
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
       "-XX:NativeMemoryTracking=off"
+      "-XX:ReservedCodeCacheSize=128m"
     ) ;;
   zgc)
     # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
@@ -110,6 +116,7 @@ case "$PRESET" in
       "-Dfile.encoding=UTF-8"
       "-Djdk.nio.maxCachedBufferSize=262144"
       "-XX:NativeMemoryTracking=off"
+      "-XX:ReservedCodeCacheSize=128m"
     ) ;;
   *)
     echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;
