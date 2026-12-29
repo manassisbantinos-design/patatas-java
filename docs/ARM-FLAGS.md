@@ -60,7 +60,10 @@ Wired since 2026-12-29: `-moutline-atomics` only, via
 `config/arm-flags.env` + `scripts/arm-flags.sh` (sourced/checked by
 `scripts/build.sh`; CI injects it into the pinned recipe script
 that passes `--with-extra-cflags` to configure, grep-verified, and
-fails loud if the recipe shape changes). `-march=armv8-a+crc` is
+fails loud if the recipe shape changes; the dangerous-flag
+pre-scan covers every `*.sh` in the recipe dir, including
+helper/global scripts that only export `CFLAGS`, while wiring
+targets only the configure-bearing scripts). `-march=armv8-a+crc` is
 NOT wired yet: `+crc` still needs a real Honor 8X cpuinfo capture
 (the fixture is representative, not a capture), so the recipe
 default target arch is untouched. CI also reports (warn-only)

@@ -63,10 +63,17 @@ inject() {
   # it; a recipe already carrying it is a separate audit), and
   # -mtune (scheduling only, emits no new ISA).
   local dangerous='-march=(armv(8\.[1-9]|9)|native)|\+(lse|crypto|sve[0-9]*|fp16|dotprod|rcpc|jscvt|pauth|mte|bf16|i8mm)|Use(LSE|SVE)|-mcpu='
-  local f
-  # Pre-scan every file before wiring any: a dangerous flag in
+  local f all_sh
+  # Pre-scan EVERY *.sh under the recipe dir, not only the
+  # configure-bearing scripts wired below: a helper/global
+  # script can export CFLAGS="-march=armv8.2-a" and the
+  # configure script then forwards it via --with-extra-cflags,
+  # so scanning only the latter misses exactly that shape
+  # (header promise: ANY recipe script). Wiring still targets
+  # only $files. Scan before wiring any: a dangerous flag in
   # the last script must not leave earlier scripts half-wired.
-  for f in $files; do
+  all_sh="$(find "$dir" -type f -name '*.sh' | sort)"
+  for f in $all_sh; do
     if grep -v '^[[:space:]]*#' "$f" \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2

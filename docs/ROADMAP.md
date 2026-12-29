@@ -71,6 +71,14 @@ Gain estimate: mainly size/start/RAM, TPS +0–15%, not 2x.
       wired before a later failure); scripts/test-arm-flags.sh
       18 fixture checks, CI gate step runs it. Baseline still
       exactly -moutline-atomics, nothing new shipped.
+      Follow-up same day: pre-scan scope now matches the "ANY
+      recipe script" claim — it covers every *.sh under the
+      recipe dir, not only configure-bearing scripts, so a
+      helper exporting CFLAGS="-march=armv8.2-a" (forwarded
+      via $CFLAGS) is rejected before wiring; wiring still
+      targets only --with-extra-cflags scripts. 20 fixture
+      checks; local upstream-build copy still wires clean.
+      Unpushed at time of writing, CI/phone-unverified.
 - [x] Gate interaction audit (2026-12-29): AppCDS verify now
       checks fingerprint vs actual lib/modules (jlink trim /
       rebuild stales archive, was silently passing);

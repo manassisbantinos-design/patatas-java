@@ -6,7 +6,10 @@
 # docs/ARM-FLAGS.md), -march=armv9-a, -march=native or +sve
 # was happily wired and reported OK. It also wired files one
 # by one, so a dangerous flag in a later script left earlier
-# scripts already modified. Both are pinned here.
+# scripts already modified. Both are pinned here. Later same
+# day: pre-scan also covered only configure-bearing scripts,
+# so a dangerous flag exported by a helper/global script
+# slipped through; that shape is pinned below too.
 #
 # Fixtures only (mktemp, deleted on exit): fake recipe scripts
 # are never executed, only grep/awk-processed by arm-flags.sh.
@@ -77,6 +80,37 @@ danger_case fp16     'CFLAGS="-march=armv8-a+fp16"'
 danger_case uselSe  'JAVA_OPTS="-XX:+UseLSE"'
 danger_case usesve   'JAVA_OPTS="-XX:+UseSVE"'
 danger_case mcpu     'CFLAGS="-mcpu=cortex-a73"'
+
+# --- Dangerous flag in a NON-configure helper script --------
+# Regression (2026-12-29): pre-scan used to cover only scripts
+# containing --with-extra-cflags, so a helper exporting
+# CFLAGS="-march=armv8.2-a" (forwarded by the configure script
+# via $CFLAGS) was wired and reported OK, despite the header
+# promising a scan of ANY recipe script. Helper must block,
+# configure script must stay byte-identical; a comment-only
+# mention in a helper must not block.
+mkdir -p "$TMP/helper-danger/sub"
+printf '#!/bin/sh\nexport CFLAGS="-march=armv8.2-a"\n' \
+  > "$TMP/helper-danger/sub/ci_build_global.sh"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/helper-danger/build_jdk.sh"
+cp "$TMP/helper-danger/build_jdk.sh" "$TMP/helper-danger/before.sh"
+if bash $ARM --inject "$TMP/helper-danger" >"$TMP/out" 2>&1; then
+  bad "dangerous helper script rejected (inject succeeded)"
+elif cmp -s "$TMP/helper-danger/build_jdk.sh" "$TMP/helper-danger/before.sh"; then
+  ok "dangerous nested helper rejected, configure script untouched"
+else
+  bad "dangerous helper rejected but configure script modified"
+fi
+mkdir -p "$TMP/helper-comment"
+printf '#!/bin/sh\n# never export -march=armv8.2-a or +crypto here\n' \
+  > "$TMP/helper-comment/ci_build_global.sh"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/helper-comment/build_jdk.sh"
+bash $ARM --inject "$TMP/helper-comment" >"$TMP/out" 2>&1 \
+  && grep -q 'moutline-atomics' "$TMP/helper-comment/build_jdk.sh" \
+  && ok "comment-only helper mention does not block wiring" \
+  || bad "comment-only helper mention"
 
 # --- Pre-scan atomicity: safe first, dangerous later ---------
 mkdir -p "$TMP/mixed"
