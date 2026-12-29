@@ -19,8 +19,10 @@
 #                           +sve-class extension, UseLSE/UseSVE
 #                           or -mcpu is already present in a
 #                           non-comment line of ANY recipe
-#                           script (pre-scan: nothing is wired
-#                           before every file passes), or if
+#                           script, or in an added line of any
+#                           *.diff/*.patch under the recipe dir
+#                           (pre-scan: nothing is wired before
+#                           every file passes), or if
 #                           the injection cannot be verified
 #                           by grep.
 set -euo pipefail
@@ -77,6 +79,28 @@ inject() {
     if grep -v '^[[:space:]]*#' "$f" \
         | grep -qE -- "$dangerous"; then
       echo "FAIL $f already carries a beyond-ARMv8.0 flag" >&2
+      echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
+      echo "UseLSE/UseSVE or -mcpu); that SIGILLs on Kirin 710" >&2
+      echo "(ARMv8.0). Nothing wired. Not building." >&2
+      return 1
+    fi
+  done
+  # Same pre-scan for recipe patches: a *.diff/*.patch applied
+  # to the OpenJDK tree can add -march=armv8.2-a+lse to a
+  # makefile/.m4 exactly as surely as a script exporting it,
+  # and the *.sh scan above never sees it. Only ADDED lines
+  # count (leading '+', not the '+++' header): removed/context
+  # lines are what the patch takes away or leaves, so a patch
+  # REMOVING a dangerous flag must not be blocked. Comment
+  # lines are dropped after stripping the '+', same as *.sh.
+  local patch_files
+  patch_files="$(find "$dir" -type f \
+    \( -name '*.diff' -o -name '*.patch' \) | sort)"
+  for f in $patch_files; do
+    if grep -E '^\+' "$f" | grep -vE '^\+\+\+' | sed 's/^+//' \
+        | grep -v '^[[:space:]]*#' \
+        | grep -qE -- "$dangerous"; then
+      echo "FAIL $f adds a beyond-ARMv8.0 flag in a patch line" >&2
       echo "(-march bump/native, +lse/+crypto/+sve-class," >&2
       echo "UseLSE/UseSVE or -mcpu); that SIGILLs on Kirin 710" >&2
       echo "(ARMv8.0). Nothing wired. Not building." >&2

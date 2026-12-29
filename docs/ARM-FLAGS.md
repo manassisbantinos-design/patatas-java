@@ -62,7 +62,10 @@ Wired since 2026-12-29: `-moutline-atomics` only, via
 that passes `--with-extra-cflags` to configure, grep-verified, and
 fails loud if the recipe shape changes; the dangerous-flag
 pre-scan covers every `*.sh` in the recipe dir, including
-helper/global scripts that only export `CFLAGS`, while wiring
+helper/global scripts that only export `CFLAGS`, plus the added
+lines of every `*.diff`/`*.patch` there (a patch can add a
+beyond-ARMv8.0 flag to a makefile/.m4; removed/context lines are
+ignored, so a patch removing one is not blocked), while wiring
 targets only the configure-bearing scripts). `-march=armv8-a+crc` is
 NOT wired yet: `+crc` still needs a real Honor 8X cpuinfo capture
 (the fixture is representative, not a capture), so the recipe

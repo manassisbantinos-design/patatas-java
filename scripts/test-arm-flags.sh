@@ -112,6 +112,44 @@ bash $ARM --inject "$TMP/helper-comment" >"$TMP/out" 2>&1 \
   && ok "comment-only helper mention does not block wiring" \
   || bad "comment-only helper mention"
 
+# --- Dangerous flag added by a recipe patch ------------------
+# Regression (2026-12-29): pre-scan covered only *.sh, so a
+# patches/*.diff adding -march=armv8.2-a+lse to a makefile/.m4
+# was wired and reported OK. Added lines of *.diff/*.patch must
+# block (configure script untouched); a patch REMOVING a
+# dangerous flag, or adding only a comment mentioning one,
+# must not block.
+mkdir -p "$TMP/patch-danger/patches"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/patch-danger/build.sh"
+printf -- '--- a/make/flags.m4\n+++ b/make/flags.m4\n@@\n-EXTRA_CFLAGS="-march=armv8-a"\n+EXTRA_CFLAGS="-march=armv8.2-a+lse"\n' \
+  > "$TMP/patch-danger/patches/evil.diff"
+cp "$TMP/patch-danger/build.sh" "$TMP/patch-danger/before.sh"
+if bash $ARM --inject "$TMP/patch-danger" >"$TMP/out" 2>&1; then
+  bad "dangerous added patch line rejected (inject succeeded)"
+elif cmp -s "$TMP/patch-danger/build.sh" "$TMP/patch-danger/before.sh"; then
+  ok "dangerous added .diff line rejected, configure script untouched"
+else
+  bad "dangerous .diff rejected but configure script modified"
+fi
+mkdir -p "$TMP/patch-danger2"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/patch-danger2/build.sh"
+printf -- '+++ b/make/flags.m4\n+EXTRA_CFLAGS="-march=armv8-a+crypto"\n' \
+  > "$TMP/patch-danger2/evil.patch"
+bash $ARM --inject "$TMP/patch-danger2" >"$TMP/out" 2>&1 \
+  && bad "dangerous added .patch line rejected (inject succeeded)" \
+  || ok "dangerous added .patch line rejected"
+mkdir -p "$TMP/patch-removes/patches"
+printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
+  > "$TMP/patch-removes/build.sh"
+printf -- '--- a/make/flags.m4\n+++ b/make/flags.m4\n@@\n-EXTRA_CFLAGS="-march=armv8.2-a+lse"\n+# never add -march=armv8.2-a or +crypto here\n+EXTRA_CFLAGS="-march=armv8-a"\n' \
+  > "$TMP/patch-removes/patches/fix.diff"
+bash $ARM --inject "$TMP/patch-removes" >"$TMP/out" 2>&1 \
+  && grep -q 'moutline-atomics' "$TMP/patch-removes/build.sh" \
+  && ok "patch removing dangerous flag (comment mention) does not block" \
+  || bad "patch removing dangerous flag blocked"
+
 # --- Pre-scan atomicity: safe first, dangerous later ---------
 mkdir -p "$TMP/mixed"
 printf '#!/bin/sh\n./configure --with-extra-cflags="$CFLAGS"\n' \
