@@ -42,5 +42,11 @@ i=tarfile.TarInfo("lib/libjava.so"); i.type=tarfile.SYMTYPE; i.linkname="libjava
 out="$(run "$TMP/d")"
 ! printf '%s' "$out" | grep -q "unsafe tar entry"
 check "clean tree + relative symlink not rejected by tar guard" $?
+# legit JRE-style climbing symlink that stays inside must pass guard
+mk "$TMP/e" 'i=tarfile.TarInfo("bin/java"); d=b"fake"; i.size=len(d); i.mode=0o755; tf.addfile(i, io.BytesIO(d))
+i=tarfile.TarInfo("lib/server/libjvm.so"); i.type=tarfile.SYMTYPE; i.linkname="../libjvm.so"; tf.addfile(i)'
+out="$(run "$TMP/e")"
+! printf '%s' "$out" | grep -q "unsafe tar entry"
+check "climbing symlink staying inside tree allowed" $?
 echo "test-verify-tar: $PASS/$((PASS+FAIL)) PASS"
 [ "$FAIL" -eq 0 ]

@@ -60,13 +60,33 @@ if [ $# -eq 0 ]; then
     # never land outside the temp dir (GNU tar strips some of this,
     # other tars do not -- do not rely on the local tar's mood).
     # Legit JRE symlinks are relative and stay inside the tree.
-    listing="$(tar -tvJf "$tarball" 2>/dev/null)" || {
-      echo "cannot list tarball: $tarball" >&2; exit 2; }
-    if printf '%s\n' "$listing" | grep -Eq \
-        '^[cbp]|(^| )(/|\.\./|[^ ]*/\.\./)| -> (/|\.\./|[^ ]*/\.\./)| link to (/|\.\./)'; then
+    # Resolve each entry/link target against its own directory:
+    # legit JRE symlinks climb with ../ but stay inside the tree
+    # (lib/server/x -> ../x); only targets escaping the root, absolute
+    # paths and device/fifo entries are unsafe. (CI39: the old grep
+    # rejected every ../ link target and failed the real artifact.)
+    python3 - "$tarball" <<'PYEOF' || {
+import os, sys, tarfile
+def inside(path):
+    path = os.path.normpath(path)
+    return path != ".." and not path.startswith("../") and not os.path.isabs(path)
+try:
+    tf = tarfile.open(sys.argv[1], "r:xz")
+    for m in tf:
+        if m.isdev() or m.isfifo() or not inside(m.name):
+            print(f"unsafe tar entry: {m.name}", file=sys.stderr); sys.exit(1)
+        if m.issym() or m.islnk():
+            base = os.path.dirname(m.name) if m.issym() else ""
+            if os.path.isabs(m.linkname) or not inside(os.path.join(base, m.linkname)):
+                print(f"unsafe tar link: {m.name} -> {m.linkname}", file=sys.stderr); sys.exit(1)
+except SystemExit:
+    raise
+except Exception as e:
+    print(f"cannot list tarball: {e}", file=sys.stderr); sys.exit(1)
+PYEOF
       echo "FAIL unsafe tar entry (absolute/.. path, device/fifo, or escaping link target): $tarball" >&2
       exit 2
-    fi
+    }
     echo "INFO auto-extracting $tarball -> $tmpdir"
     tar --no-same-owner -xJf "$tarball" -C "$tmpdir" || { echo "extract failed: $tarball" >&2; exit 2; }
     set -- "$tmpdir"
