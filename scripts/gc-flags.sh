@@ -52,6 +52,10 @@ case "$PAUSE_MS" in
   *) echo "--pause-ms must be 50, 100 or 200 (A/B values)" >&2; exit 2 ;;
 esac
 
+# ExitOnOutOfMemoryError in every preset: a wedged OOM JVM that
+# stays alive blocks restart and holds RAM; exiting lets the app
+# surface the crash. Deliberately NO HeapDumpOnOutOfMemoryError:
+# the dump is heap-sized and would fill phone storage.
 # Candidate flags per preset. Order matters only for readability;
 # heap sizing (-Xms/-Xmx) is the app's choice and not emitted here.
 # REQUIRED is the preset-defining flag: if this build rejects it,
@@ -68,6 +72,7 @@ case "$PRESET" in
       "-XX:MaxGCPauseMillis=$PAUSE_MS"
       "-XX:+UseStringDeduplication"
       "-XX:G1PeriodicGCInterval=120000"
+      "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
     ) ;;
   g1-compact)
@@ -78,6 +83,7 @@ case "$PRESET" in
       "-XX:+UseStringDeduplication"
       "-XX:G1PeriodicGCInterval=120000"
       "-XX:+UseCompactObjectHeaders"
+      "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
     ) ;;
   zgc)
@@ -86,6 +92,7 @@ case "$PRESET" in
     REQUIRED="-XX:+UseZGC"
     CANDIDATES=(
       "-XX:+UseZGC"
+      "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
     ) ;;
   *)
