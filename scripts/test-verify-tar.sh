@@ -48,5 +48,15 @@ i=tarfile.TarInfo("lib/server/libjvm.so"); i.type=tarfile.SYMTYPE; i.linkname=".
 out="$(run "$TMP/e")"
 ! printf '%s' "$out" | grep -q "unsafe tar entry"
 check "climbing symlink staying inside tree allowed" $?
+# escaping hardlink target (resolved from archive root, not entry dir)
+mk "$TMP/f" 'i=tarfile.TarInfo("lib/evil"); i.type=tarfile.LNKTYPE; i.linkname="../../etc/passwd"; tf.addfile(i)'
+out="$(run "$TMP/f")"; rc=$?
+[ $rc -ne 0 ] && printf '%s' "$out" | grep -q "unsafe tar"
+check "escaping hardlink target rejected" $?
+# absolute symlink target
+mk "$TMP/g" 'i=tarfile.TarInfo("lib/evil"); i.type=tarfile.SYMTYPE; i.linkname="/etc/passwd"; tf.addfile(i)'
+out="$(run "$TMP/g")"; rc=$?
+[ $rc -ne 0 ] && printf '%s' "$out" | grep -q "unsafe tar"
+check "absolute symlink target rejected" $?
 echo "test-verify-tar: $PASS/$((PASS+FAIL)) PASS"
 [ "$FAIL" -eq 0 ]
