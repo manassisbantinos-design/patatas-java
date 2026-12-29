@@ -121,15 +121,30 @@ for flag in "${CANDIDATES[@]}"; do
 done
 
 # The whole accepted set must also start together (flag conflicts
-# only show up in combination, e.g. two collectors at once).
-if [ "${#ACCEPTED[@]}" -gt 0 ]; then
+# only show up in combination, e.g. two collectors at once). On a
+# combined failure drop optional flags last-first (least important
+# tuning goes first) and re-probe, instead of emitting nothing:
+# a preset that starts with one tuning flag missing beats no
+# preset. The REQUIRED flag is never dropped; if it alone (with
+# whatever cannot be dropped) still fails, that is a real FAIL.
+while [ "${#ACCEPTED[@]}" -gt 0 ]; do
   if "$JAVA" "${ACCEPTED[@]}" -version >/dev/null 2>&1; then
     echo "OK      combined preset starts" >&2
-  else
+    break
+  fi
+  drop=-1
+  for ((i = ${#ACCEPTED[@]} - 1; i >= 0; i--)); do
+    if [ "${ACCEPTED[i]}" != "$REQUIRED" ]; then drop=$i; break; fi
+  done
+  if [ "$drop" -lt 0 ]; then
     echo "FAIL    combined preset does not start" >&2
     exit 1
   fi
-fi
+  echo "DROP    ${ACCEPTED[drop]} (combined preset conflict)" >&2
+  unset 'ACCEPTED[drop]'
+  ACCEPTED=("${ACCEPTED[@]}")
+  REJECTED=$((REJECTED + 1))
+done
 
 if [ "$REQUIRED_OK" -ne 1 ]; then
   echo "FAIL    preset $PRESET unavailable on this build ($REQUIRED rejected); emitting nothing" >&2
