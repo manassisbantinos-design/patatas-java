@@ -66,6 +66,9 @@ esac
 # do not exist, would otherwise run as plain g1 and poison an A/B;
 # the app gates COH on javaVersion >= 25 for the same reason).
 # Non-defining rejections stay non-fatal notes.
+# -Djdk.nio.maxCachedBufferSize=262144 in every preset (same as
+# the app launch flags): caps per-thread cached direct buffers
+# (Netty/file IO) so they cannot quietly hold phone RAM.
 case "$PRESET" in
   g1)
     REQUIRED="-XX:+UseG1GC"
@@ -77,6 +80,7 @@ case "$PRESET" in
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
+      "-Djdk.nio.maxCachedBufferSize=262144"
     ) ;;
   g1-compact)
     REQUIRED="-XX:+UseCompactObjectHeaders"
@@ -89,6 +93,7 @@ case "$PRESET" in
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
+      "-Djdk.nio.maxCachedBufferSize=262144"
     ) ;;
   zgc)
     # A/B only: higher CPU/RAM overhead, likely loses to G1 on a
@@ -99,6 +104,7 @@ case "$PRESET" in
       "-XX:+ExitOnOutOfMemoryError"
       "-Djava.awt.headless=true"
       "-Dfile.encoding=UTF-8"
+      "-Djdk.nio.maxCachedBufferSize=262144"
     ) ;;
   *)
     echo "unknown preset: $PRESET (g1|g1-compact|zgc)" >&2; exit 2 ;;
