@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Verify an extracted Patatas Java (Android ARM64 / bionic) JRE artifact.
+# Verify an extracted Patatas Java (Android bionic) JRE artifact.
 #
 # Usage:
-#   verify-jre-artifact.sh [<extracted-jre-dir>]
+#   verify-jre-artifact.sh [--arch aarch64|arm32] [<extracted-jre-dir>]
+# Default --arch aarch64 (unchanged historical behaviour).
+# --arch arm32: ELF32 ARM (armeabi-v7a), interpreter
+# /system/bin/linker (NOT linker64: a 32-bit-OS phone has no
+# linker64 for this binary), release OS_ARCH arm/aarch32.
+# For 64-bit-CPU phones locked to a 32-bit OS; heap is capped
+# by the 32-bit address space (~2-3 GB usable, app-side cap),
+# this script makes no performance/gain claim.
 # With no argument (CI gate), auto-detects /tmp/jre-check or a
 # jre25-*.tar.xz tarball (./, reference-build/, ../reference-build/)
 # and extracts it to a temp dir for verification.
@@ -15,7 +22,8 @@
 #
 # Hard FAIL (exit nonzero): missing/non-executable bin/java; bin/java,
 # lib/server/libjvm.so, lib/libjava.so, lib/libjli.so (or lib/jli/) or
-# any other shipped .so not an AArch64 ELF; a glibc interpreter
+# any other shipped .so not an ELF of the selected arch (AArch64
+# ELF64, or ARM ELF32 with --arch arm32); a glibc interpreter
 # (ld-linux*) or glibc DT_NEEDED (libc.so.6) on any of those; missing/
 # empty required libs or empty lib/modules file; release JAVA_VERSION
 # not 25* or OS_ARCH not aarch64/arm64 when present; ELF arch
@@ -29,15 +37,31 @@
 # check ELF arch/interpreter but not linked libraries).
 #
 # This is a static check: it never executes the artifact's bin/java
-# (an AArch64 bionic binary cannot run on an x86_64 CI host anyway).
+# (an ARM bionic binary cannot run on an x86_64 CI host anyway).
 # Boot/TPS proof still needs the phone test (docs/BENCHMARK.md).
 set -uo pipefail
 export LC_ALL=C
 
 usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
 
-case "${1:-}" in
-  -h|--help) usage; exit 0 ;;
+ARCH=aarch64
+_args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --arch) [ $# -ge 2 ] || { echo "--arch needs a value" >&2; exit 2; }
+            ARCH="$2"; shift 2 ;;
+    --arch=*) ARCH="${1#--arch=}"; shift ;;
+    *) _args+=("$1"); shift ;;
+  esac
+done
+set -- "${_args[@]+"${_args[@]}"}"
+case "$ARCH" in
+  aarch64) EXPECT_MACHINE=AArch64; EXPECT_CLASS=ELF64
+           EXPECT_INTERP=/system/bin/linker64; EXPECT_FILE='ARM aarch64' ;;
+  arm32)   EXPECT_MACHINE=ARM; EXPECT_CLASS=ELF32
+           EXPECT_INTERP=/system/bin/linker; EXPECT_FILE='ARM,' ;;
+  *) echo "unknown --arch '$ARCH' (aarch64|arm32)" >&2; exit 2 ;;
 esac
 [ $# -le 1 ] || { echo "extra arguments: $*" >&2; usage >&2; exit 2; }
 if [ $# -eq 0 ]; then
@@ -142,18 +166,23 @@ fi
 have_readelf=0; command -v readelf >/dev/null 2>&1 && have_readelf=1
 have_file=0;    command -v file    >/dev/null 2>&1 && have_file=1
 
-# check_aarch64 <path> <label>: PASS/FAIL line; returns 0 iff AArch64 ELF.
-check_aarch64() {
-  local path="$1" label="$2" machine="" fileout=""
+# check_arch <path> <label>: PASS/FAIL; 0 iff ELF of $ARCH
+# (machine AND class: an ELF64 ARM or ELF32 AArch64 header is
+# a packaging mix-up, not a runnable artifact either way).
+check_arch() {
+  local path="$1" label="$2" machine="" class="" fileout="" hdr=""
   if [ "$have_readelf" -eq 1 ]; then
-    machine="$(readelf -h "$path" 2>/dev/null \
+    hdr="$(readelf -h "$path" 2>/dev/null || true)"
+    machine="$(printf '%s\n' "$hdr" \
       | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p' | head -1)"
+    class="$(printf '%s\n' "$hdr" \
+      | sed -n 's/^[[:space:]]*Class:[[:space:]]*//p' | head -1)"
     if [ -n "$machine" ]; then
-      if [ "$machine" = "AArch64" ]; then
-        pass "$label ELF machine is AArch64"
+      if [ "$machine" = "$EXPECT_MACHINE" ] && [ "$class" = "$EXPECT_CLASS" ]; then
+        pass "$label ELF machine is $EXPECT_MACHINE ($EXPECT_CLASS)"
         return 0
       fi
-      fail "$label ELF machine is '$machine', expected AArch64"
+      fail "$label ELF is '$machine/$class', expected $EXPECT_MACHINE/$EXPECT_CLASS (--arch $ARCH)"
       return 1
     fi
     fail "$label is not a parseable ELF (readelf -h failed)"
@@ -162,14 +191,16 @@ check_aarch64() {
   if [ "$have_file" -eq 1 ]; then
     fileout="$(file -b "$path" 2>/dev/null || true)"
     case "$fileout" in
-      *ELF*"ARM aarch64"*) pass "$label ELF machine is AArch64 (file: $fileout)"; return 0 ;;
-      *ELF*) fail "$label ELF but not AArch64 (file: $fileout)"; return 1 ;;
+      *"$EXPECT_CLASS"*"$EXPECT_FILE"*)
+        pass "$label ELF machine is $EXPECT_MACHINE (file: $fileout)"; return 0 ;;
+      *ELF*) fail "$label ELF but not $EXPECT_MACHINE/$EXPECT_CLASS (file: $fileout)"; return 1 ;;
       *) fail "$label is not an ELF (file: ${fileout:-unknown})"; return 1 ;;
     esac
   fi
   fail "$label ELF arch unverifiable: neither readelf nor file installed"
   return 1
 }
+check_aarch64() { check_arch "$@"; }
 
 # needed_libs <path>: DT_NEEDED list, one per line (readelf only).
 needed_libs() {
@@ -205,7 +236,8 @@ check_no_glibc_needed() {
 if [ "$JAVA_OK" -eq 1 ]; then
   check_aarch64 "$JAVA" "bin/java" || true
 
-  # Interpreter: Android bionic = /system/bin/linker64.
+  # Interpreter: Android bionic = /system/bin/linker64 (aarch64)
+  # or /system/bin/linker (arm32).
   interp=""
   if [ "$have_readelf" -eq 1 ]; then
     interp="$(readelf -lW "$JAVA" 2>/dev/null \
@@ -216,10 +248,18 @@ if [ "$JAVA_OK" -eq 1 ]; then
   fi
   info "bin/java interpreter: ${interp:-<none>}"
   case "$interp" in
-    /system/bin/linker64)
-      pass "bin/java interpreter is Android bionic linker64" ;;
+    "$EXPECT_INTERP")
+      pass "bin/java interpreter is Android bionic $EXPECT_INTERP" ;;
+    /system/bin/linker|/system/bin/linker64)
+      # Right family, wrong width: on a 32-bit-OS phone an
+      # arm32 binary naming linker64 simply does not exec.
+      if [ "$ARCH" = arm32 ]; then
+        fail "bin/java interpreter '$interp' is the 64-bit linker, expected /system/bin/linker for arm32"
+      else
+        warn "bin/java interpreter '$interp' is not /system/bin/linker64 (not glibc, but unexpected)"
+      fi ;;
     *ld-linux*|*ld64.so*|/lib64/*|/lib/*glibc*|*musl*)
-      fail "bin/java interpreter '$interp' is glibc/musl, not Android bionic (/system/bin/linker64)" ;;
+      fail "bin/java interpreter '$interp' is glibc/musl, not Android bionic ($EXPECT_INTERP)" ;;
     "")
       if [ "$have_readelf" -eq 1 ] || [ "$have_file" -eq 1 ]; then
         warn "bin/java has no PT_INTERP (static? unexpected for Android OpenJDK launcher)"
@@ -227,7 +267,7 @@ if [ "$JAVA_OK" -eq 1 ]; then
         warn "bin/java interpreter unverifiable: neither readelf nor file installed"
       fi ;;
     *)
-      warn "bin/java interpreter '$interp' is not /system/bin/linker64 (not glibc, but unexpected)" ;;
+      warn "bin/java interpreter '$interp' is not $EXPECT_INTERP (not glibc, but unexpected)" ;;
   esac
   check_no_glibc_needed "$JAVA" "bin/java"
 fi
@@ -256,7 +296,7 @@ else
   fail "lib/libjava.so missing or empty (app cache check requires it)"
 fi
 LIBJLI=""
-for cand in lib/libjli.so lib/jli/libjli.so lib/aarch64/jli/libjli.so; do
+for cand in lib/libjli.so lib/jli/libjli.so lib/aarch64/jli/libjli.so lib/arm/jli/libjli.so; do
   [ -s "$JRE/$cand" ] && { LIBJLI="$cand"; break; }
 done
 if [ -n "$LIBJLI" ]; then
@@ -264,7 +304,7 @@ if [ -n "$LIBJLI" ]; then
   check_aarch64 "$JRE/$LIBJLI" "$LIBJLI" || true
   check_no_glibc_needed "$JRE/$LIBJLI" "$LIBJLI"
 else
-  fail "libjli.so missing (lib/, lib/jli/, lib/aarch64/jli/; JNI launcher needs it)"
+  fail "libjli.so missing (lib/, lib/jli/, lib/aarch64/jli/, lib/arm/jli/; JNI launcher needs it)"
 fi
 
 # --- Whole-tree native scan -----------------------------------------------------
@@ -279,10 +319,13 @@ while IFS= read -r -d '' so; do
   scan_total=$((scan_total + 1))
   machine=""
   if [ "$have_readelf" -eq 1 ]; then
-    machine="$(readelf -h "$so" 2>/dev/null \
+    hdr="$(readelf -h "$so" 2>/dev/null || true)"
+    machine="$(printf '%s\n' "$hdr" \
       | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p' | head -1)"
-    if [ "$machine" != "AArch64" ]; then
-      fail "$rel ELF machine is '${machine:-unparseable}', expected AArch64"
+    class="$(printf '%s\n' "$hdr" \
+      | sed -n 's/^[[:space:]]*Class:[[:space:]]*//p' | head -1)"
+    if [ "$machine" != "$EXPECT_MACHINE" ] || [ "$class" != "$EXPECT_CLASS" ]; then
+      fail "$rel ELF is '${machine:-unparseable}/${class:-?}', expected $EXPECT_MACHINE/$EXPECT_CLASS"
       scan_bad=$((scan_bad + 1)); continue
     fi
     bad_needed="$(needed_libs "$so" \
@@ -294,8 +337,8 @@ while IFS= read -r -d '' so; do
     fi
   elif [ "$have_file" -eq 1 ]; then
     case "$(file -b "$so" 2>/dev/null || true)" in
-      *ELF*"ARM aarch64"*) ;;
-      *) fail "$rel is not an AArch64 ELF"; scan_bad=$((scan_bad + 1)) ;;
+      *"$EXPECT_CLASS"*"$EXPECT_FILE"*) ;;
+      *) fail "$rel is not a $EXPECT_MACHINE/$EXPECT_CLASS ELF"; scan_bad=$((scan_bad + 1)) ;;
     esac
   else
     fail "$rel ELF arch unverifiable: neither readelf nor file installed"
@@ -309,9 +352,9 @@ if [ "$have_readelf" -ne 1 ] && [ "$scan_total" -gt 0 ] \
 fi
 if [ "$scan_bad" -eq 0 ]; then
   if [ "$have_readelf" -eq 1 ]; then
-    pass "native scan: $scan_total additional .so files all AArch64, no glibc DT_NEEDED"
+    pass "native scan: $scan_total additional .so files all $EXPECT_MACHINE/$EXPECT_CLASS, no glibc DT_NEEDED"
   else
-    pass "native scan: $scan_total additional .so files all AArch64 (DT_NEEDED not checked, no readelf)"
+    pass "native scan: $scan_total additional .so files all $EXPECT_MACHINE/$EXPECT_CLASS (DT_NEEDED not checked, no readelf)"
   fi
 else
   info "native scan: $scan_bad of $scan_total additional .so files failed (see FAIL lines)"
@@ -330,11 +373,19 @@ if [ -f "$JRE/release" ]; then
     *) fail "release JAVA_VERSION '$rel_ver' is not the 25 line Leaf 26.1.2 needs" ;;
   esac
   rel_arch="$(sed -n 's/^OS_ARCH="\(.*\)"$/\1/p' "$JRE/release" | head -1)"
-  case "$rel_arch" in
-    aarch64|arm64) pass "release OS_ARCH is $rel_arch" ;;
-    "") warn "release OS_ARCH absent" ;;
-    *) fail "release OS_ARCH '$rel_arch' is not aarch64/arm64" ;;
-  esac
+  if [ "$ARCH" = arm32 ]; then
+    case "$rel_arch" in
+      arm|aarch32) pass "release OS_ARCH is $rel_arch" ;;
+      "") warn "release OS_ARCH absent" ;;
+      *) fail "release OS_ARCH '$rel_arch' is not arm/aarch32 (--arch arm32)" ;;
+    esac
+  else
+    case "$rel_arch" in
+      aarch64|arm64) pass "release OS_ARCH is $rel_arch" ;;
+      "") warn "release OS_ARCH absent" ;;
+      *) fail "release OS_ARCH '$rel_arch' is not aarch64/arm64" ;;
+    esac
+  fi
 else
   warn "no release file (version/vendor unverifiable from artifact)"
 fi
